@@ -68,6 +68,37 @@ def reconfigure(body: ReconfigureIn, user: CurrentUser = Depends(get_current_use
     return {"ok": True, "module_flags": flags}
 
 
+from pydantic import BaseModel, Field
+from typing import Any, Optional
+
+
+class ProfilePatchIn(BaseModel):
+    buy_box: Optional[dict[str, Any]] = None
+    markets: Optional[list[str]] = None
+    goals: Optional[dict[str, Any]] = None
+    bottleneck: Optional[str] = Field(default=None, max_length=1000)
+    acquisition_strategy: Optional[str] = Field(default=None, max_length=1000)
+    exit_strategy: Optional[str] = Field(default=None, max_length=1000)
+    capital_range: Optional[str] = Field(default=None, max_length=200)
+    gci_level: Optional[str] = Field(default=None, max_length=200)
+
+
+@router.patch("/profile")
+def patch_profile(body: ProfilePatchIn, user: CurrentUser = Depends(get_current_user)):
+    data = body.model_dump(exclude_unset=True)
+    if not data:
+        raise HTTPException(422, "Nothing to update")
+    sets = ", ".join(f"{k} = %s" for k in data)
+    vals = [jsonb(v) if isinstance(v, (dict, list)) else v for v in data.values()]
+    row = q1(
+        f"update profiles set {sets} where org_id = %s and user_id = %s returning role_key, buy_box, markets, goals",
+        vals + [user.org_id, user.id],
+    )
+    if not row:
+        raise HTTPException(404, "Profile not found")
+    return row
+
+
 @router.get("/automations")
 def get_automations(user: CurrentUser = Depends(get_current_user)):
     return {"keys": AUTOMATION_KEYS, "settings": settings_for(user.org_id)}

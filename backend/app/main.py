@@ -61,3 +61,22 @@ for module in (
     campaigns, onboarding, briefings, ai, knowledge, kpis, admin,
 ):
     app.include_router(module.router)
+
+
+# Serve the built frontend when present, with SPA fallback. Render runs this
+# as one web service; a separate static site works too.
+import pathlib
+
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+_dist = pathlib.Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+if _dist.exists():
+    app.mount("/assets", StaticFiles(directory=_dist / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        candidate = _dist / full_path
+        if full_path and candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_dist / "index.html")

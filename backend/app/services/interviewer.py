@@ -100,7 +100,10 @@ def _classify(text: str) -> tuple[str, list[str]]:
     lowered = text.lower()
     scores: dict[str, int] = {}
     for role, words in ROLE_KEYWORDS.items():
-        scores[role] = sum(lowered.count(w) for w in words)
+        # Word-boundary matching so "Orlando" never scores as "land".
+        scores[role] = sum(
+            len(re.findall(r"(?<![a-z])" + re.escape(w), lowered)) for w in words
+        )
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     primary = ranked[0][0] if ranked[0][1] > 0 else "wholesaler"
     secondary = [r for r, s in ranked[1:] if s > 0][:2]
