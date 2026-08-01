@@ -1,0 +1,444 @@
+{
+  "version": 1,
+  "pillar_order": ["select_markets", "marketing", "acquire", "sell", "manage"],
+  "core_stages": [
+    "opportunity", "qualification", "analysis", "offer", "negotiation",
+    "contract", "due_diligence", "closing", "disposition",
+    "closed_won", "closed_lost", "filtered_out"
+  ],
+  "roles": {
+    "land_investor": {
+      "label": "Land Investor",
+      "tier": "deep",
+      "vocabulary": {"deal": "deal", "opportunity": "seller lead", "close": "closing"},
+      "pillars": {
+        "select_markets": {
+          "label": "Select Markets",
+          "description": "County research, scorecards, velocity, buy box.",
+          "modules": ["county_research", "buy_box", "market_scorecards"]
+        },
+        "marketing": {
+          "label": "Marketing",
+          "description": "Direct mail and SMS campaigns to land owners.",
+          "modules": ["mail_campaigns", "sms_campaigns", "marketing_kpis"]
+        },
+        "acquire": {
+          "label": "Acquire",
+          "description": "Parcel map, DataTree lookup, AI underwriting, offers, due diligence.",
+          "modules": ["parcel_map", "datatree_lookup", "underwriting", "offer_engine", "due_diligence", "contracts"]
+        },
+        "sell": {
+          "label": "Sell",
+          "description": "Disposition, listings, buyer list, sold comps.",
+          "modules": ["disposition", "listing_checklist", "buyer_list", "sold_comps"]
+        },
+        "manage": {
+          "label": "Manage",
+          "description": "Capital recycling, per-deal P&L, cycle times.",
+          "modules": ["capital_recycling", "deal_pnl", "cycle_times"]
+        }
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "negotiation", "contract", "due_diligence", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Seller Lead",
+        "qualification": "Qualifying",
+        "analysis": "Underwriting",
+        "offer": "Offer Sent",
+        "negotiation": "Negotiating",
+        "contract": "Under Contract",
+        "due_diligence": "Due Diligence",
+        "closing": "Closing",
+        "disposition": "Disposition",
+        "closed_won": "Closed",
+        "closed_lost": "Lost",
+        "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "pipeline_value", "tasks_due", "defects", "marketing_volume", "capital_recycling", "cycle_time"],
+      "kpis": ["new_opportunities", "offers_sent", "contracts_signed", "deals_closed", "cash_deployed", "cash_returned", "avg_cycle_days", "mail_pieces_sent"],
+      "doc_templates": ["land_purchase_agreement", "land_offer_letter", "land_dd_checklist"],
+      "calculators": ["land_offer"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "sellers have not replied in seven days"},
+        {"key": "offer_cadence", "params": {"days": 8}, "message": "You have not submitted an offer in eight days"},
+        {"key": "contract_expiring", "params": {"days": 10}, "message": "contracts approach expiration within ten days"},
+        {"key": "slow_market_flag", "params": {"max_dom": 180}, "message": "counties are running slower than your velocity criteria"},
+        {"key": "appreciation_exit_flag", "params": {}, "message": "an exit in your plan depends on appreciation"}
+      ],
+      "stage_checklists": {
+        "contract": ["Open escrow with title company", "Send signed agreement to title", "Calendar contract expiration"],
+        "due_diligence": ["Verify legal and physical access", "Order title search", "Check FEMA flood zone", "Check wetlands overlay", "Assess slope and buildability", "Confirm utilities at road", "Confirm county zoning and use", "Verify back taxes and liens"],
+        "closing": ["Confirm closing date with title", "Review settlement statement", "Wire earnest money confirmation", "Collect signed deed"],
+        "disposition": ["Choose exit strategy", "Order photos and drone shots", "Write listing description", "Post to land marketplaces", "Notify buyer list"]
+      },
+      "capital_tracking": true
+    },
+    "wholesaler": {
+      "label": "Wholesaler",
+      "tier": "deep",
+      "vocabulary": {"deal": "deal", "opportunity": "seller lead", "close": "assignment"},
+      "pillars": {
+        "select_markets": {
+          "label": "Select Markets",
+          "description": "Market picker, velocity criteria, buy box.",
+          "modules": ["market_picker", "buy_box"]
+        },
+        "marketing": {
+          "label": "Marketing",
+          "description": "Seller campaigns, lead intake, source tagging.",
+          "modules": ["sms_campaigns", "mail_campaigns", "lead_intake", "marketing_kpis"]
+        },
+        "acquire": {
+          "label": "Acquire",
+          "description": "Seller pipeline, quick comps, assignment contracts, expiration tracking.",
+          "modules": ["seller_pipeline", "quick_comps", "contracts", "expiration_tracking"]
+        },
+        "sell": {
+          "label": "Dispo",
+          "description": "Dispo board, buyer CRM, blast lists, fee capture.",
+          "modules": ["dispo_board", "buyer_crm", "blast_lists", "fee_capture"]
+        },
+        "manage": {
+          "label": "Manage",
+          "description": "Fee pipeline, monthly P&L, buyer relationship health.",
+          "modules": ["fee_pipeline", "monthly_pnl", "buyer_health"]
+        }
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "negotiation", "contract", "disposition", "closing", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Seller Lead",
+        "qualification": "Qualifying",
+        "analysis": "Comping",
+        "offer": "Offer Made",
+        "negotiation": "Negotiating",
+        "contract": "Under Contract",
+        "due_diligence": "Inspections",
+        "closing": "Closing",
+        "disposition": "In Dispo",
+        "closed_won": "Assigned",
+        "closed_lost": "Lost",
+        "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "fee_pipeline", "tasks_due", "defects", "marketing_volume", "buyer_health"],
+      "kpis": ["new_opportunities", "offers_sent", "contracts_signed", "assignments_closed", "assignment_fees", "avg_fee", "buyer_list_size"],
+      "doc_templates": ["wholesale_assignment", "wholesale_purchase_agreement", "wholesale_dispo_checklist"],
+      "calculators": ["quick_comp"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "sellers have not replied in seven days"},
+        {"key": "contract_expiring", "params": {"days": 10}, "message": "contracts expire within ten days"},
+        {"key": "offer_cadence", "params": {"days": 8}, "message": "You have not made an offer in eight days"},
+        {"key": "contact_gap", "params": {"days": 30, "contact_type": "buyer"}, "message": "cash buyers have not heard from you in 30 days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Sign purchase agreement", "Calendar contract expiration", "Open title", "Collect property photos"],
+        "disposition": ["Set assignment fee target", "Build blast list segment", "Send deal to buyer list", "Schedule showings", "Collect buyer offers"],
+        "closing": ["Execute assignment contract", "Send assignment to title", "Confirm buyer deposit", "Confirm closing date"]
+      },
+      "capital_tracking": false
+    },
+    "broker_agent": {
+      "label": "Broker / Agent",
+      "tier": "deep",
+      "vocabulary": {"deal": "transaction", "opportunity": "lead", "close": "closing"},
+      "pillars": {
+        "select_markets": {
+          "label": "Select Markets",
+          "description": "Farm area definition and market stats.",
+          "modules": ["farm_area", "market_stats"]
+        },
+        "marketing": {
+          "label": "Marketing",
+          "description": "Listing marketing, sphere cadences, lead sources.",
+          "modules": ["listing_marketing", "sphere_cadences", "lead_sources", "marketing_kpis"]
+        },
+        "acquire": {
+          "label": "Buyers",
+          "description": "Buyer representation, showings, offers.",
+          "modules": ["buyer_pipeline", "showing_tracker", "offer_tracker"]
+        },
+        "sell": {
+          "label": "Listings",
+          "description": "Listing pipeline, contract to close, commissions.",
+          "modules": ["listing_pipeline", "transaction_checklists", "commission_tracker", "contracts"]
+        },
+        "manage": {
+          "label": "Clients",
+          "description": "Your database is your portfolio. Anniversaries, renewals, re-engagement.",
+          "modules": ["client_base", "anniversary_rules", "reengagement"]
+        }
+      },
+      "pipeline_stages": ["opportunity", "qualification", "offer", "negotiation", "contract", "due_diligence", "closing", "closed_won"],
+      "stage_labels": {
+        "opportunity": "New Lead",
+        "qualification": "Qualified",
+        "analysis": "Pricing",
+        "offer": "Offer Written",
+        "negotiation": "Negotiating",
+        "contract": "Under Contract",
+        "due_diligence": "Contingencies",
+        "closing": "Clear to Close",
+        "disposition": "Active Listing",
+        "closed_won": "Closed",
+        "closed_lost": "Lost",
+        "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "commission_tracker", "tasks_due", "defects", "client_health", "marketing_volume"],
+      "kpis": ["new_leads", "appointments_set", "listings_taken", "buyers_signed", "closings", "gci", "avg_dom", "sphere_touches"],
+      "doc_templates": ["broker_listing_checklist", "broker_buyer_checklist", "broker_transaction_checklist"],
+      "calculators": ["commission"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "leads have gone quiet for seven days"},
+        {"key": "listing_price_review", "params": {"days": 21}, "message": "listings have sat 21 days without a price review"},
+        {"key": "contact_gap", "params": {"days": 90, "contact_type": "client"}, "message": "past clients have not heard from you in 90 days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Deliver executed contract to all parties", "Calendar contingency deadlines", "Confirm earnest money deposit", "Open escrow", "Schedule inspections"],
+        "due_diligence": ["Track inspection period", "Negotiate repair requests", "Confirm appraisal ordered", "Track loan commitment date"],
+        "closing": ["Confirm clear to close", "Schedule final walkthrough", "Review settlement statement", "Confirm commission disbursement"]
+      },
+      "capital_tracking": false
+    },
+    "multifamily_investor": {
+      "label": "Multifamily Investor",
+      "tier": "deep",
+      "vocabulary": {"deal": "deal", "opportunity": "opportunity", "close": "closing"},
+      "pillars": {
+        "select_markets": {
+          "label": "Select Markets",
+          "description": "Submarket criteria and broker relationships.",
+          "modules": ["submarket_criteria", "broker_tracker"]
+        },
+        "marketing": {
+          "label": "Deal Flow",
+          "description": "Broker outreach cadence, off-market owner outreach.",
+          "modules": ["broker_outreach", "owner_outreach", "marketing_kpis"]
+        },
+        "acquire": {
+          "label": "Acquire",
+          "description": "Underwriting, LOIs, due diligence.",
+          "modules": ["mf_underwriting", "loi_engine", "due_diligence", "contracts"]
+        },
+        "sell": {
+          "label": "Dispose",
+          "description": "Hold, refi, or sell decisions and disposition tracking.",
+          "modules": ["hold_refi_sell", "disposition"]
+        },
+        "manage": {
+          "label": "Operate",
+          "description": "Properties, units, leases, monthly NOI, tenants.",
+          "modules": ["property_records", "lease_tracking", "noi_log", "tenant_basics"]
+        }
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "negotiation", "contract", "due_diligence", "closing", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Opportunity",
+        "qualification": "Screening",
+        "analysis": "Underwriting",
+        "offer": "LOI Submitted",
+        "negotiation": "Negotiating PSA",
+        "contract": "Under Contract",
+        "due_diligence": "Due Diligence",
+        "closing": "Closing",
+        "disposition": "Disposition",
+        "closed_won": "Acquired",
+        "closed_lost": "Passed",
+        "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "pipeline_value", "tasks_due", "defects", "broker_health", "noi_log", "capital_recycling"],
+      "kpis": ["opportunities_reviewed", "lois_submitted", "deals_under_contract", "units_acquired", "portfolio_noi", "cash_deployed", "avg_cap_rate"],
+      "doc_templates": ["multifamily_loi", "multifamily_dd_checklist"],
+      "calculators": ["multifamily"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "opportunities have not moved in seven days"},
+        {"key": "contact_gap", "params": {"days": 30, "contact_type": "broker"}, "message": "brokers have not been contacted in 30 days"},
+        {"key": "offer_cadence", "params": {"days": 14}, "message": "You have not submitted an LOI in two weeks"}
+      ],
+      "stage_checklists": {
+        "contract": ["Execute PSA", "Deposit earnest money", "Order phase one environmental", "Engage lender"],
+        "due_diligence": ["Audit trailing twelve financials", "Walk every unit", "Audit every lease", "Review service contracts", "Verify tax assessment", "Order property condition report"],
+        "closing": ["Finalize loan documents", "Confirm insurance binding", "Review closing statement", "Plan takeover day one"]
+      },
+      "capital_tracking": true
+    },
+    "residential_flipper": {
+      "label": "Residential Flipper",
+      "tier": "light",
+      "vocabulary": {"deal": "flip", "opportunity": "lead", "close": "sale"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Pick neighborhoods with resale velocity.", "modules": ["market_picker", "buy_box"]},
+        "marketing": {"label": "Marketing", "description": "Seller lead campaigns and agent relationships.", "modules": ["sms_campaigns", "lead_intake", "marketing_kpis"]},
+        "acquire": {"label": "Acquire", "description": "Purchase pipeline, rehab scoping, closing.", "modules": ["seller_pipeline", "contracts", "quick_comps"]},
+        "sell": {"label": "Sell", "description": "Rehab to resale. Listing and closing tracking.", "modules": ["disposition", "listing_checklist"]},
+        "manage": {"label": "Manage", "description": "Project budgets, draw tracking, per-flip P&L.", "modules": ["deal_pnl", "cycle_times"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "contract", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Lead", "qualification": "Qualifying", "analysis": "Running Numbers", "offer": "Offer Made",
+        "negotiation": "Negotiating", "contract": "Under Contract", "due_diligence": "Inspection", "closing": "Buying",
+        "disposition": "Rehab and Resale", "closed_won": "Sold", "closed_lost": "Lost", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "pipeline_value", "tasks_due", "defects", "cycle_time"],
+      "kpis": ["new_opportunities", "offers_sent", "flips_in_progress", "flips_sold", "avg_profit", "avg_cycle_days"],
+      "doc_templates": ["generic_purchase_agreement", "generic_scope_of_work"],
+      "calculators": ["flip"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "leads have gone quiet for seven days"},
+        {"key": "offer_cadence", "params": {"days": 10}, "message": "You have not made an offer in ten days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Schedule inspection", "Finalize rehab budget", "Confirm funding", "Open escrow"],
+        "disposition": ["Finalize scope of work", "Track rehab milestones", "Stage and photograph", "List property"]
+      },
+      "capital_tracking": true
+    },
+    "section8_rental": {
+      "label": "Section 8 / Rental Investor",
+      "tier": "light",
+      "vocabulary": {"deal": "property", "opportunity": "lead", "close": "purchase"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Rent-to-price markets and FMR data notes.", "modules": ["market_picker", "buy_box"]},
+        "marketing": {"label": "Marketing", "description": "Acquisition campaigns for rental stock.", "modules": ["lead_intake", "marketing_kpis"]},
+        "acquire": {"label": "Acquire", "description": "Purchase pipeline and cash flow screening.", "modules": ["seller_pipeline", "contracts", "quick_comps"]},
+        "sell": {"label": "Leasing", "description": "Get units leased. Inspections, vouchers, tenants placed.", "modules": ["disposition"]},
+        "manage": {"label": "Manage", "description": "Rent roll, inspections, renewals, cash flow.", "modules": ["property_records", "lease_tracking", "deal_pnl"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "contract", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Lead", "qualification": "Screening", "analysis": "Cash Flow Check", "offer": "Offer Made",
+        "negotiation": "Negotiating", "contract": "Under Contract", "due_diligence": "Inspection", "closing": "Closing",
+        "disposition": "Leasing Up", "closed_won": "Rented", "closed_lost": "Lost", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "tasks_due", "defects", "pipeline_value"],
+      "kpis": ["new_opportunities", "offers_sent", "doors_acquired", "doors_leased", "monthly_cash_flow"],
+      "doc_templates": ["generic_purchase_agreement", "generic_lease_checklist"],
+      "calculators": ["rental"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "leads have gone quiet for seven days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Schedule inspection", "Confirm financing", "Estimate make-ready cost"],
+        "disposition": ["Complete make-ready", "Schedule housing authority inspection", "List for rent", "Screen applicants", "Execute lease"]
+      },
+      "capital_tracking": true
+    },
+    "property_manager": {
+      "label": "Property Manager",
+      "tier": "light",
+      "vocabulary": {"deal": "account", "opportunity": "owner lead", "close": "signed agreement"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Service area and property types you manage.", "modules": ["market_picker"]},
+        "marketing": {"label": "Marketing", "description": "Owner acquisition campaigns and referral cadences.", "modules": ["lead_intake", "sphere_cadences", "marketing_kpis"]},
+        "acquire": {"label": "Acquire", "description": "Win owner clients and their doors. Management agreements.", "modules": ["owner_pipeline", "contracts"]},
+        "sell": {"label": "Onboard", "description": "Take over properties. Inspections, leases in hand, tenants notified.", "modules": ["disposition"]},
+        "manage": {"label": "Operate", "description": "Doors under management, renewals, owner relationships.", "modules": ["property_records", "lease_tracking", "client_base"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "offer", "negotiation", "contract", "closing", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Owner Lead", "qualification": "Qualifying", "analysis": "Proposal Prep", "offer": "Proposal Sent",
+        "negotiation": "Negotiating", "contract": "Agreement Signed", "due_diligence": "Property Review", "closing": "Onboarding",
+        "disposition": "Takeover", "closed_won": "Under Management", "closed_lost": "Lost", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "tasks_due", "defects", "client_health"],
+      "kpis": ["owner_leads", "proposals_sent", "agreements_signed", "doors_under_management", "owner_retention"],
+      "doc_templates": ["generic_management_agreement", "generic_onboarding_checklist"],
+      "calculators": [],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "owner leads have gone quiet for seven days"},
+        {"key": "contact_gap", "params": {"days": 60, "contact_type": "client"}, "message": "owner clients have not heard from you in 60 days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Countersign management agreement", "Collect keys and leases", "Set up owner portal", "Notify tenants of management change"]
+      },
+      "capital_tracking": false
+    },
+    "str_operator": {
+      "label": "Short-Term Rental Operator",
+      "tier": "light",
+      "vocabulary": {"deal": "unit", "opportunity": "lead", "close": "live listing"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Markets with STR demand and workable regulation.", "modules": ["market_picker", "buy_box"]},
+        "marketing": {"label": "Marketing", "description": "Listing optimization notes and direct booking channels.", "modules": ["lead_intake", "marketing_kpis"]},
+        "acquire": {"label": "Acquire", "description": "Acquire or lease units. Arbitrage and purchase pipelines.", "modules": ["seller_pipeline", "contracts"]},
+        "sell": {"label": "Revenue", "description": "Bookings and revenue management notes per unit.", "modules": ["disposition"]},
+        "manage": {"label": "Operate", "description": "Units, turnovers, occupancy, per-unit P&L.", "modules": ["property_records", "deal_pnl"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "contract", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Lead", "qualification": "Screening", "analysis": "Revenue Model", "offer": "Offer Made",
+        "negotiation": "Negotiating", "contract": "Under Contract", "due_diligence": "Inspection", "closing": "Closing",
+        "disposition": "Setup and Launch", "closed_won": "Live", "closed_lost": "Lost", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "tasks_due", "defects"],
+      "kpis": ["units_live", "occupancy_notes", "monthly_revenue", "new_opportunities"],
+      "doc_templates": ["generic_purchase_agreement", "generic_launch_checklist"],
+      "calculators": ["str"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "unit leads have gone quiet for seven days"}
+      ],
+      "stage_checklists": {
+        "disposition": ["Furnish and photograph", "Write listing copy", "Set pricing rules", "Publish listing", "Set up cleaning turnover"]
+      },
+      "capital_tracking": true
+    },
+    "developer": {
+      "label": "Developer",
+      "tier": "light",
+      "vocabulary": {"deal": "project", "opportunity": "site lead", "close": "closing"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Submarkets, entitlement climate, absorption.", "modules": ["market_picker", "buy_box"]},
+        "marketing": {"label": "Marketing", "description": "Site sourcing outreach to owners and brokers.", "modules": ["lead_intake", "marketing_kpis"]},
+        "acquire": {"label": "Acquire", "description": "Site control, feasibility, entitlement tracking.", "modules": ["seller_pipeline", "due_diligence", "contracts"]},
+        "sell": {"label": "Sell", "description": "Exit tracking. Paper lots, finished lots, vertical sales.", "modules": ["disposition"]},
+        "manage": {"label": "Manage", "description": "Project budgets, milestones, capital deployment.", "modules": ["deal_pnl", "capital_recycling", "cycle_times"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "negotiation", "contract", "due_diligence", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Site Lead", "qualification": "Screening", "analysis": "Feasibility", "offer": "LOI Submitted",
+        "negotiation": "Negotiating", "contract": "Under Contract", "due_diligence": "Entitlement and DD", "closing": "Closing",
+        "disposition": "Development and Exit", "closed_won": "Exited", "closed_lost": "Passed", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "pipeline_value", "tasks_due", "defects", "capital_recycling"],
+      "kpis": ["sites_reviewed", "lois_submitted", "projects_in_flight", "capital_deployed", "projected_margin"],
+      "doc_templates": ["generic_loi", "generic_dd_checklist"],
+      "calculators": [],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 10}, "message": "site leads have not moved in ten days"},
+        {"key": "contact_gap", "params": {"days": 30, "contact_type": "broker"}, "message": "brokers have not been contacted in 30 days"}
+      ],
+      "stage_checklists": {
+        "due_diligence": ["Order survey", "Order geotech", "Confirm zoning and density", "Model utility capacity", "Track entitlement milestones"]
+      },
+      "capital_tracking": true
+    },
+    "private_lender": {
+      "label": "Private Lender",
+      "tier": "light",
+      "vocabulary": {"deal": "loan", "opportunity": "borrower lead", "close": "funding"},
+      "pillars": {
+        "select_markets": {"label": "Select Markets", "description": "Markets and asset types you lend against.", "modules": ["market_picker", "buy_box"]},
+        "marketing": {"label": "Marketing", "description": "Borrower and broker outreach cadences.", "modules": ["lead_intake", "sphere_cadences", "marketing_kpis"]},
+        "acquire": {"label": "Originate", "description": "Loan pipeline, underwriting, terms, docs.", "modules": ["seller_pipeline", "contracts"]},
+        "sell": {"label": "Fund", "description": "Funding through payoff. Draws and milestones.", "modules": ["disposition"]},
+        "manage": {"label": "Portfolio", "description": "Active loans, payments, maturities, capital at work.", "modules": ["capital_recycling", "deal_pnl", "client_base"]}
+      },
+      "pipeline_stages": ["opportunity", "qualification", "analysis", "offer", "negotiation", "contract", "closing", "disposition", "closed_won"],
+      "stage_labels": {
+        "opportunity": "Borrower Lead", "qualification": "Screening", "analysis": "Underwriting", "offer": "Terms Issued",
+        "negotiation": "Negotiating", "contract": "Docs Out", "due_diligence": "Diligence", "closing": "Funding",
+        "disposition": "Servicing", "closed_won": "Paid Off", "closed_lost": "Declined", "filtered_out": "Filtered Out"
+      },
+      "dashboard_widgets": ["briefing", "pipeline_by_stage", "pipeline_value", "tasks_due", "defects", "capital_recycling"],
+      "kpis": ["loans_originated", "capital_deployed", "capital_returned", "avg_yield", "loans_in_default"],
+      "doc_templates": ["generic_term_sheet", "generic_loan_checklist"],
+      "calculators": ["lender"],
+      "watch_rules": [
+        {"key": "stalled_deals", "params": {"days": 7}, "message": "borrower leads have gone quiet for seven days"},
+        {"key": "contact_gap", "params": {"days": 45, "contact_type": "client"}, "message": "repeat borrowers have not heard from you in 45 days"}
+      ],
+      "stage_checklists": {
+        "contract": ["Send loan docs", "Order title and insurance", "Verify borrower entity docs"],
+        "closing": ["Confirm wire instructions by phone", "Fund through title", "Record deed of trust", "Set payment schedule"]
+      },
+      "capital_tracking": true
+    }
+  }
+}
