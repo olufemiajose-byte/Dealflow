@@ -5,34 +5,61 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useSession } from "../store";
 import Chat from "./Chat";
 
+const I = {
+  dash: <path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />,
+  markets: <path d="M3 21h18M6 21V10l6-7 6 7v11M10 21v-6h4v6" />,
+  campaigns: <path d="M3 11l18-7-7 18-2.5-7.5L3 11z" />,
+  dialer: <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6 19.8 19.8 0 0 1-3-8.7A2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 2 .7 2.9a2 2 0 0 1-.5 2.1L8 10a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c1 .3 2 .6 3 .7a2 2 0 0 1 1.6 2z" />,
+  messages: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  pipeline: <path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v7h-4z" />,
+  map: <path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3zM9 7v13M15 4v13" />,
+  buyers: <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />,
+  manage: <path d="M12 2v4M12 18v4M4.9 4.9l2.9 2.9M16.2 16.2l2.9 2.9M2 12h4M18 12h4M4.9 19.1l2.9-2.9M16.2 7.8l2.9-2.9" />,
+  contacts: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />,
+  documents: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6" />,
+  settings: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
+};
+
+function Icon({ d }: { d: React.ReactNode }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {d}
+    </svg>
+  );
+}
+
 interface NavEntry {
   to: string;
   label: string;
+  icon: React.ReactNode;
   needs?: string[]; // module keys; entry appears if any is unlocked
 }
 
 const PILLAR_NAV: Record<string, NavEntry[]> = {
   select_markets: [
-    { to: "/markets", label: "Markets" },
+    { to: "/markets", label: "Markets", icon: I.markets },
   ],
   marketing: [
-    { to: "/marketing", label: "Campaigns", needs: ["mail_campaigns", "sms_campaigns", "lead_intake", "listing_marketing", "broker_outreach", "sphere_cadences", "marketing_kpis"] },
+    { to: "/marketing", label: "Campaigns", icon: I.campaigns, needs: ["mail_campaigns", "sms_campaigns", "lead_intake", "listing_marketing", "broker_outreach", "sphere_cadences", "marketing_kpis"] },
+    { to: "/dialer", label: "Dialer", icon: I.dialer, needs: ["dialer"] },
+    { to: "/messages", label: "Messages", icon: I.messages, needs: ["texting"] },
   ],
   acquire: [
-    { to: "/pipeline", label: "Pipeline" },
-    { to: "/map", label: "Map", needs: ["parcel_map", "datatree_lookup"] },
+    { to: "/pipeline", label: "Pipeline", icon: I.pipeline },
+    { to: "/map", label: "Map", icon: I.map, needs: ["parcel_map", "datatree_lookup"] },
   ],
   sell: [
-    { to: "/contacts?type=buyer", label: "Buyers", needs: ["buyer_list", "buyer_crm", "blast_lists"] },
+    { to: "/contacts?type=buyer", label: "Buyers", icon: I.buyers, needs: ["buyer_list", "buyer_crm", "blast_lists"] },
   ],
   manage: [
-    { to: "/manage", label: "Manage" },
-    { to: "/contacts", label: "Contacts" },
+    { to: "/manage", label: "Manage", icon: I.manage },
+    { to: "/contacts", label: "Contacts", icon: I.contacts },
   ],
 };
 
 export default function Layout() {
-  const { flags, user, logout } = useSession();
+  const { flags, user, org, logout } = useSession();
   const [chatOpen, setChatOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const modules = new Set(flags.modules || []);
@@ -40,6 +67,7 @@ export default function Layout() {
   const pillars = flags.pillars || {};
 
   const visible = (e: NavEntry) => !e.needs || e.needs.some((m) => modules.has(m));
+  const initials = (user?.full_name || "?").split(" ").map((w: string) => w[0]).slice(0, 2).join("");
 
   return (
     <div className="app-shell">
@@ -47,7 +75,7 @@ export default function Layout() {
         <div className="logo">Deal<span>Flow</span></div>
         <div className="logo-sub">{flags.label || "Operating System"}{flags.tier === "light" ? " · Expanding" : ""}</div>
         <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)} end>
-          Dashboard
+          <Icon d={I.dash} /> Dashboard
         </NavLink>
         {pillarOrder.map((pk) => {
           const entries = (PILLAR_NAV[pk] || []).filter(visible);
@@ -62,7 +90,7 @@ export default function Layout() {
                   onClick={() => setNavOpen(false)}
                   className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
                 >
-                  {e.label}
+                  <Icon d={e.icon} /> {e.label}
                 </NavLink>
               ))}
             </div>
@@ -70,21 +98,22 @@ export default function Layout() {
         })}
         <div className="nav-pillar">System</div>
         <NavLink to="/documents" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
-          Documents
+          <Icon d={I.documents} /> Documents
         </NavLink>
         <NavLink to="/settings" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
-          Settings
+          <Icon d={I.settings} /> Settings
         </NavLink>
-        <div style={{ marginTop: "auto", padding: "14px 10px 4px" }}>
-          <div style={{ fontSize: 12.5, color: "var(--text-dim)", marginBottom: 8 }}>{user?.full_name}</div>
-          <button className="ghost small" onClick={logout}>Sign out</button>
+        <div className="side-user">
+          <div className="avatar">{initials}</div>
+          <div style={{ overflow: "hidden" }}>
+            <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user?.full_name}</div>
+            <div style={{ fontSize: 11.5, color: "var(--text-faint)", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{org?.name}</div>
+          </div>
+          <button className="ghost small" style={{ marginLeft: "auto" }} onClick={logout} title="Sign out">Exit</button>
         </div>
       </aside>
 
       <main className="main">
-        <div style={{ display: "flex", gap: 10, marginBottom: 6 }}>
-          <button className="ghost small" style={{ display: "none" }} onClick={() => setNavOpen(!navOpen)}>Menu</button>
-        </div>
         <div className="main-narrow">
           <Outlet />
         </div>
@@ -93,11 +122,7 @@ export default function Layout() {
       {chatOpen ? (
         <Chat onClose={() => setChatOpen(false)} />
       ) : (
-        <button
-          className="primary"
-          style={{ position: "fixed", bottom: 22, right: 22, borderRadius: 99, padding: "12px 20px", zIndex: 30 }}
-          onClick={() => setChatOpen(true)}
-        >
+        <button className="primary coo-fab" onClick={() => setChatOpen(true)}>
           Ask your COO
         </button>
       )}

@@ -14,6 +14,8 @@ import DocumentsPage from "./pages/DocumentsPage";
 import Manage from "./pages/Manage";
 import Markets from "./pages/Markets";
 import Settings from "./pages/Settings";
+import Dialer from "./pages/Dialer";
+import Messages from "./pages/Messages";
 
 export default function App() {
   const { user, onboarded, loading } = useSession();
@@ -46,6 +48,8 @@ export default function App() {
         <Route path="/contacts" element={<Contacts />} />
         <Route path="/map" element={<MapPage />} />
         <Route path="/marketing" element={<Marketing />} />
+        <Route path="/dialer" element={<Dialer />} />
+        <Route path="/messages" element={<Messages />} />
         <Route path="/documents" element={<DocumentsPage />} />
         <Route path="/manage" element={<Manage />} />
         <Route path="/markets" element={<Markets />} />

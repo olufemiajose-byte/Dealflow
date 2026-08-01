@@ -27,13 +27,18 @@
 html, body, #root { height: 100%; margin: 0; }
 
 body {
-  background: var(--bg);
+  background:
+    radial-gradient(900px 420px at 78% -8%, rgba(16, 185, 129, 0.055), transparent 62%),
+    radial-gradient(700px 380px at -8% 108%, rgba(16, 185, 129, 0.035), transparent 60%),
+    var(--bg);
   color: var(--text);
   font-family: var(--font);
   font-size: 14px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
+
+:focus-visible { outline: 2px solid var(--emerald); outline-offset: 2px; border-radius: 4px; }
 
 h1, h2, h3, h4 { margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 h1 { font-size: 24px; }
@@ -56,11 +61,12 @@ button {
 }
 button:hover { background: var(--card-hover); border-color: var(--emerald); }
 button.primary {
-  background: var(--emerald);
+  background: linear-gradient(180deg, var(--emerald-strong), var(--emerald));
   border-color: var(--emerald);
   color: #06281c;
+  box-shadow: 0 6px 18px -8px rgba(16, 185, 129, 0.55);
 }
-button.primary:hover { background: var(--emerald-strong); }
+button.primary:hover { background: var(--emerald-strong); box-shadow: 0 8px 22px -8px rgba(16, 185, 129, 0.7); }
 button.ghost { background: transparent; border-color: transparent; color: var(--text-dim); }
 button.ghost:hover { color: var(--text); background: var(--card); }
 button.danger { border-color: rgba(229, 97, 92, 0.4); color: var(--red); }
@@ -82,10 +88,11 @@ input:focus, textarea:focus, select:focus { border-color: var(--emerald); }
 label { display: block; font-size: 12.5px; color: var(--text-dim); margin-bottom: 5px; font-weight: 600; }
 
 .card {
-  background: var(--card);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.015), transparent 40%), var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 18px 20px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25), 0 12px 32px -24px rgba(0, 0, 0, 0.7);
 }
 
 .app-shell { display: flex; height: 100vh; overflow: hidden; }
@@ -214,6 +221,43 @@ label { display: block; font-size: 12.5px; color: var(--text-dim); margin-bottom
 ::-webkit-scrollbar { width: 9px; height: 9px; }
 ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 9px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* Segmented mode toggle (Power / Agent / AI) */
+.segmented {
+  display: inline-flex; background: var(--bg-raised); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 3px; gap: 3px;
+}
+.segmented button {
+  border: none; background: transparent; color: var(--text-dim);
+  padding: 7px 14px; border-radius: 6px; font-size: 13px;
+}
+.segmented button:hover { background: var(--card-hover); color: var(--text); border: none; }
+.segmented button.on {
+  background: var(--emerald-dim); color: var(--emerald-strong);
+  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.35);
+}
+
+/* Sidebar user block and the COO launcher */
+.side-user {
+  margin-top: auto; display: flex; align-items: center; gap: 10px;
+  padding: 12px 10px 4px; border-top: 1px solid var(--border);
+}
+.avatar {
+  width: 30px; height: 30px; min-width: 30px; border-radius: 99px;
+  background: var(--emerald-dim); color: var(--emerald-strong);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.03em;
+}
+.coo-fab {
+  position: fixed; bottom: 22px; right: 22px; border-radius: 99px;
+  padding: 12px 22px; z-index: 30; font-size: 14px;
+}
+
+/* Horizontal bar chart for pipeline by stage */
+.bar-row { display: grid; grid-template-columns: 120px 1fr auto; gap: 10px; align-items: center; padding: 5px 0; font-size: 13px; }
+.bar-track { height: 10px; background: var(--bg-raised); border-radius: 99px; overflow: hidden; }
+.bar-fill { height: 100%; background: linear-gradient(90deg, var(--emerald), var(--emerald-strong)); border-radius: 99px; min-width: 2px; }
+.bar-value { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 @media (max-width: 900px) {
   .sidebar { position: fixed; z-index: 40; height: 100vh; transform: translateX(-100%); transition: transform 0.2s; }

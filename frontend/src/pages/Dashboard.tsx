@@ -61,8 +61,8 @@ export default function Dashboard() {
       </div>
 
       {briefing && (
-        <div className="card" style={{ marginBottom: 18 }}>
-          <h2 style={{ marginBottom: 6 }}>{briefing.greeting}</h2>
+        <div className="card" style={{ marginBottom: 18, borderColor: "var(--border-strong)", background: "linear-gradient(180deg, rgba(16,185,129,0.05), transparent 55%), var(--card)" }}>
+          <h2 style={{ marginBottom: 6, fontSize: 20 }}>{briefing.greeting}</h2>
           {(briefing.items || []).length === 0 && (
             <div className="empty">Clean board. Go create the next opportunity.</div>
           )}
@@ -115,14 +115,19 @@ export default function Dashboard() {
         <div className="card">
           <h3 style={{ marginBottom: 12 }}>Pipeline by stage</h3>
           {Object.entries(m.per_stage || {}).length === 0 && <div className="empty">Nothing in the pipeline yet.</div>}
-          {Object.entries(m.per_stage || {}).map(([stage, v]: any) => (
-            <div key={stage} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--border)", fontSize: 13.5 }}>
-              <span>{(stageLabels as any)[stage] || stage}</span>
-              <span style={{ color: "var(--text-dim)" }}>
-                {v.count} · ${Number(v.value).toLocaleString()}
-              </span>
-            </div>
-          ))}
+          {(() => {
+            const entries = Object.entries(m.per_stage || {}) as [string, any][];
+            const max = Math.max(1, ...entries.map(([, v]) => v.count));
+            const order = flags.pipeline_stages || entries.map(([s]) => s);
+            const sorted = entries.sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]));
+            return sorted.map(([stage, v]) => (
+              <div className="bar-row" key={stage}>
+                <span>{(stageLabels as any)[stage] || stage}</span>
+                <div className="bar-track"><div className="bar-fill" style={{ width: `${(v.count / max) * 100}%` }} /></div>
+                <span className="bar-value">{v.count} · ${Number(v.value).toLocaleString()}</span>
+              </div>
+            ));
+          })()}
         </div>
         <div className="card">
           <h3 style={{ marginBottom: 12 }}>Due today</h3>
