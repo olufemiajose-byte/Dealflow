@@ -1,0 +1,63 @@
+"""DealFlow. The operating system for real estate businesses.
+
+FastAPI application entry. One codebase, configuration not generation.
+"""
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .config import get_settings
+from .middleware import (
+    AccessLogMiddleware, RateLimitMiddleware, SecurityHeadersMiddleware, setup_logging,
+)
+from .routes import (
+    admin, ai, auth_routes, briefings, campaigns, config_routes, crm, deals,
+    documents, knowledge, kpis, onboarding, orgs, properties,
+)
+
+setup_logging()
+
+settings = get_settings()
+
+if settings.sentry_dsn_backend:
+    import sentry_sdk
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn_backend,
+        environment=settings.app_env,
+        traces_sample_rate=0.1,
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from .db import pool
+    pool()  # open the pool at boot so a bad DATABASE_URL fails fast
+    yield
+
+
+app = FastAPI(
+    title="DealFlow",
+    description="The Operating System for Real Estate.",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+)
+
+app.add_middleware(AccessLogMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin] if settings.frontend_origin != "*" else ["*"],
+    allow_credentials=settings.frontend_origin != "*",
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+for module in (
+    config_routes, auth_routes, orgs, deals, crm, properties, documents,
+    campaigns, onboarding, briefings, ai, knowledge, kpis, admin,
+):
+    app.include_router(module.router)
