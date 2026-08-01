@@ -49,16 +49,34 @@ def execute(sql: str, params: tuple | list = ()) -> int:
         return cur.rowcount
 
 
+def _json_default(o: Any):
+    import datetime
+    import decimal
+    if isinstance(o, decimal.Decimal):
+        return float(o)
+    if isinstance(o, (datetime.date, datetime.datetime)):
+        return o.isoformat()
+    import uuid
+    if isinstance(o, uuid.UUID):
+        return str(o)
+    raise TypeError(f"Object of type {type(o).__name__} is not JSON serializable")
+
+
+def _dumps(value: Any) -> str:
+    return json.dumps(value, default=_json_default)
+
+
 def jsonb(value: Any) -> Json:
-    """Wrap a Python value for a jsonb parameter."""
-    return Json(value)
+    """Wrap a Python value for a jsonb parameter. Decimals, dates, and UUIDs
+    from prior SQL reads serialize cleanly."""
+    return Json(value, dumps=_dumps)
 
 
 def insert_row(table: str, data: dict[str, Any]) -> dict[str, Any]:
     cols = list(data.keys())
     placeholders = ", ".join(["%s"] * len(cols))
     collist = ", ".join(cols)
-    vals = [Json(v) if isinstance(v, (dict, list)) else v for v in data.values()]
+    vals = [jsonb(v) if isinstance(v, (dict, list)) else v for v in data.values()]
     return q1(f"insert into {table} ({collist}) values ({placeholders}) returning *", vals)
 
 
@@ -66,7 +84,7 @@ def update_row(table: str, row_id: str, org_id: str, data: dict[str, Any]) -> Op
     if not data:
         return q1(f"select * from {table} where id = %s and org_id = %s", (row_id, org_id))
     sets = ", ".join(f"{k} = %s" for k in data.keys())
-    vals = [Json(v) if isinstance(v, (dict, list)) else v for v in data.values()]
+    vals = [jsonb(v) if isinstance(v, (dict, list)) else v for v in data.values()]
     return q1(
         f"update {table} set {sets} where id = %s and org_id = %s returning *",
         vals + [row_id, org_id],

@@ -1,0 +1,62 @@
+# DealFlow on Render: one web service (FastAPI serves the API and the built
+# frontend) plus the nightly job. Database is Supabase Postgres.
+services:
+  - type: web
+    name: dealflow
+    runtime: python
+    plan: starter
+    buildCommand: |
+      pip install -r backend/requirements.txt
+      curl -fsSL https://deb.nodesource.com/setup_20.x 2>/dev/null | bash - 2>/dev/null || true
+      cd frontend && npm ci && npm run build
+    startCommand: cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: APP_ENV
+        value: production
+      - key: AUTH_MODE
+        value: supabase
+      - key: APP_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: DATATREE_API_KEY
+        sync: false
+      - key: DATATREE_MOCK
+        value: "true"
+      - key: MAPBOX_TOKEN
+        sync: false
+      - key: SENTRY_DSN_BACKEND
+        sync: false
+      - key: SENTRY_DSN_FRONTEND
+        sync: false
+
+  - type: cron
+    name: dealflow-nightly
+    runtime: python
+    schedule: "0 9 * * *"   # 09:00 UTC, pre-dawn US
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && python -m app.jobs.nightly
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DATABASE_URL
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: DATATREE_MOCK
+        value: "true"
