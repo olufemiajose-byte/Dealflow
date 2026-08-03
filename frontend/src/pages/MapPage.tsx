@@ -63,9 +63,19 @@ function roleFilters(roleKey: string | undefined) {
     case "residential_flipper":
       return { hotspots: true, sizeLabel: "Value", statusLabel: "Deal stage", niche: "Distress research: hot spots show flip and assignment activity." };
     case "broker_agent":
-      return { hotspots: false, sizeLabel: "Price", statusLabel: "Status", niche: "Farm area view: your listings and buyer targets on the map." };
+      return { hotspots: true, sizeLabel: "Price", statusLabel: "Status", niche: "Farm area view: listings, buyer targets, and where sales run hot." };
+    case "section8_rental":
+      return { hotspots: true, sizeLabel: "Doors", statusLabel: "Status", niche: "Rental research: hot spots show rent-to-price activity." };
+    case "property_manager":
+      return { hotspots: false, sizeLabel: "Doors", statusLabel: "Status", niche: "Your doors under management and owner targets, spatially." };
+    case "str_operator":
+      return { hotspots: true, sizeLabel: "Units", statusLabel: "Status", niche: "STR research: hot spots show booking demand concentration." };
+    case "developer":
+      return { hotspots: true, sizeLabel: "Acreage", statusLabel: "Status", niche: "Site research: hot spots show absorption and entitlement activity." };
+    case "private_lender":
+      return { hotspots: false, sizeLabel: "Loan", statusLabel: "Status", niche: "Your collateral on the map: every active loan, spatially." };
     default:
-      return { hotspots: false, sizeLabel: "Size", statusLabel: "Status", niche: "Your properties, deals, and targets, spatially." };
+      return { hotspots: true, sizeLabel: "Size", statusLabel: "Status", niche: "Your properties, deals, and targets, spatially." };
   }
 }
 

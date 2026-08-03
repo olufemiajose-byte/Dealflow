@@ -47,7 +47,7 @@ const PILLAR_NAV: Record<string, NavEntry[]> = {
   ],
   acquire: [
     { to: "/pipeline", label: "Pipeline", icon: I.pipeline },
-    { to: "/map", label: "Map", icon: I.map, needs: ["parcel_map", "datatree_lookup"] },
+    { to: "/map", label: "Map", icon: I.map },
   ],
   sell: [
     { to: "/contacts?type=buyer", label: "Buyers", icon: I.buyers, needs: ["buyer_list", "buyer_crm", "blast_lists"] },
