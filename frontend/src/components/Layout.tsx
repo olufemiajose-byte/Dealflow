@@ -58,10 +58,24 @@ const PILLAR_NAV: Record<string, NavEntry[]> = {
   ],
 };
 
+function getTheme(): string {
+  return localStorage.getItem("df_theme") || "light";
+}
+
+export function applyTheme(t: string) {
+  document.documentElement.dataset.theme = t;
+  localStorage.setItem("df_theme", t);
+}
+
 export default function Layout() {
   const { flags, user, org, logout } = useSession();
   const [chatOpen, setChatOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [theme, setTheme] = useState(getTheme());
+  const pickTheme = (t: string) => {
+    applyTheme(t);
+    setTheme(t);
+  };
   const modules = new Set(flags.modules || []);
   const pillarOrder = flags.pillar_order || ["select_markets", "marketing", "acquire", "sell", "manage"];
   const pillars = flags.pillars || {};
@@ -103,6 +117,10 @@ export default function Layout() {
         <NavLink to="/settings" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
           <Icon d={I.settings} /> Settings
         </NavLink>
+        <div className="theme-toggle">
+          <button className={theme === "light" ? "on" : ""} onClick={() => pickTheme("light")}>Light</button>
+          <button className={theme === "dark" ? "on" : ""} onClick={() => pickTheme("dark")}>Dark</button>
+        </div>
         <div className="side-user">
           <div className="avatar">{initials}</div>
           <div style={{ overflow: "hidden" }}>

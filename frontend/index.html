@@ -10,6 +10,9 @@
     <link href="https://api.mapbox.com/mapbox-gl-js/v3.5.1/mapbox-gl.css" rel="stylesheet" />
   </head>
   <body>
+    <script>
+      document.documentElement.dataset.theme = localStorage.getItem("df_theme") || "light";
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

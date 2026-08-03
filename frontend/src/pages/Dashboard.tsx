@@ -61,7 +61,7 @@ export default function Dashboard() {
       </div>
 
       {briefing && (
-        <div className="card" style={{ marginBottom: 18, borderColor: "var(--border-strong)", background: "linear-gradient(180deg, rgba(16,185,129,0.05), transparent 55%), var(--card)" }}>
+        <div className="card briefing-card" style={{ marginBottom: 18 }}>
           <h2 style={{ marginBottom: 6, fontSize: 20 }}>{briefing.greeting}</h2>
           {(briefing.items || []).length === 0 && (
             <div className="empty">Clean board. Go create the next opportunity.</div>
