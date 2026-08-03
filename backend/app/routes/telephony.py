@@ -161,8 +161,11 @@ def next_call(session_id: str, user: CurrentUser = Depends(get_current_user)):
     if not call:
         execute("update call_sessions set status = 'complete', ended_at = now() where id = %s and org_id = %s", (session_id, user.org_id))
         return {"done": True}
-    execute("update calls set status = 'in_progress', started_at = now() where id = %s", (call["id"],))
     dial = TwilioConnector().place_call(call["phone"]) if call["phone"] else {"status": "no_phone"}
+    execute(
+        "update calls set status = 'in_progress', started_at = now(), provider_sid = %s where id = %s",
+        (dial.get("sid"), call["id"]),
+    )
     call["dial"] = dial
     call["telephony_mock"] = is_mock()
     return call
@@ -257,6 +260,7 @@ def quick_call(body: QuickCallIn, user: CurrentUser = Depends(get_current_user))
         (user.org_id, session["id"], contact["id"], deal["id"] if deal else None, contact["phone"]),
     )
     dial = TwilioConnector().place_call(contact["phone"])
+    execute("update calls set provider_sid = %s where id = %s", (dial.get("sid"), call["id"]))
     return {"call": call, "dial": dial, "telephony_mock": is_mock(),
             "contact": {k: contact[k] for k in ("id", "first_name", "last_name", "phone")}}
 

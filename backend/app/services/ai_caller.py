@@ -94,6 +94,18 @@ def run_ai_call(org_id: str, user_id: str, call: dict, script: str | None) -> di
     if not within_calling_hours():
         return {"error": "Outside calling hours (9am to 8pm). The AI caller waits."}
 
+    # Live carrier path: place the real call and let the Twilio voice loop
+    # (/api/webhooks/twilio/voice/ai) run the conversation turn by turn.
+    from .telephony import TwilioConnector, is_mock
+    if not is_mock():
+        dial = TwilioConnector().place_call(contact["phone"], ai_call_id=str(call["id"]))
+        execute(
+            "update calls set status = 'in_progress', started_at = now(), provider_sid = %s where id = %s",
+            (dial.get("sid"), call["id"]),
+        )
+        log_activity(org_id, "ai_action", f"AI call dialing {contact.get('first_name')} {contact.get('last_name')}", contact_id=contact.get("id"), created_by=user_id)
+        return {"ok": True, "disposition": "dialing", "summary": "Live call placed. The transcript files when the call ends.", "transcript": []}
+
     result = _mock_transcript(contact, script)
     if ai_available():
         deal = q1("select title, stage, value from deals where id = %s", (call.get("deal_id"),)) if call.get("deal_id") else None

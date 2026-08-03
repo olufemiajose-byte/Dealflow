@@ -45,6 +45,14 @@ class Settings(BaseSettings):
     sentry_dsn_backend: str = ""
     sentry_dsn_frontend: str = ""
 
+    # Public base URL of the deployed app (Twilio webhooks, Stripe redirects)
+    app_base_url: str = ""
+
+    # Billing (Stripe). Code-complete; activates when keys are set.
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_id_pro: str = ""
+
     # Jobs
     cron_secret: str = ""
 

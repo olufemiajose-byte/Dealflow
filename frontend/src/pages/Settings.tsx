@@ -9,6 +9,7 @@ export default function Settings() {
   const [autos, setAutos] = useState<any>(null);
   const [usage, setUsage] = useState<any[]>([]);
   const [roleKey, setRoleKey] = useState("");
+  const [billing, setBilling] = useState<any>(null);
   const [invite, setInvite] = useState({ email: "", full_name: "", password: "" });
   const [showInvite, setShowInvite] = useState(false);
 
@@ -16,6 +17,7 @@ export default function Settings() {
     api.get("/api/org/roles").then(setRoles).catch(() => {});
     api.get("/api/org/automations").then(setAutos).catch(() => {});
     api.get("/api/ai/usage").then(setUsage).catch(() => {});
+    api.get("/api/billing/status").then(setBilling).catch(() => {});
   };
   useEffect(() => {
     load();
@@ -117,6 +119,29 @@ export default function Settings() {
               <span style={{ color: "var(--text-dim)" }}>{u.email}</span>
             </div>
           ))}
+        </div>
+
+        <div className="card">
+          <h3 style={{ marginBottom: 8 }}>Billing</h3>
+          <p style={{ fontSize: 13, color: "var(--text-dim)", marginBottom: 10 }}>
+            Current plan: <b style={{ color: "var(--text)" }}>{billing?.plan || org?.plan || "founder"}</b>.
+            DealFlow never touches transaction money; the subscription is the only payment here.
+          </p>
+          {billing?.configured ? (
+            billing.plan === "founder" ? (
+              <button className="primary" onClick={() => api.post("/api/billing/checkout").then((r) => { window.location.href = r.url; }).catch((e) => toast(e.message))}>
+                Upgrade to Pro
+              </button>
+            ) : (
+              <button onClick={() => api.post("/api/billing/portal").then((r) => { window.location.href = r.url; }).catch((e) => toast(e.message))}>
+                Manage billing
+              </button>
+            )
+          ) : (
+            <div style={{ fontSize: 12.5, color: "var(--text-faint)" }}>
+              Billing activates when the Stripe keys are configured. Until then every org runs on the founder plan.
+            </div>
+          )}
         </div>
 
         <div className="card">

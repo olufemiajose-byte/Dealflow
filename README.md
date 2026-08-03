@@ -90,6 +90,37 @@ cd backend && python -m app.jobs.nightly
 - All secrets live in env vars; the frontend receives only the auth mode, Supabase URL and anon key, Mapbox public token, and frontend Sentry DSN via `/api/config`.
 - Pydantic validation on every endpoint, sliding-window rate limits per IP and per user (stricter on AI routes), security headers, structured JSON logging, per-user daily AI token metering.
 
+## Go to market runbook
+
+The code is complete for launch; the remaining distance is accounts and
+registrations that only the business owner can create. In order:
+
+1. **Hosting and data (day one)**: Supabase project + Render Blueprint as
+   above. The app is live with auth, the full product, free satellite maps,
+   and every AI surface in deterministic fallback.
+2. **The AI (day one)**: `ANTHROPIC_API_KEY`. Interview, briefings, COO chat,
+   underwriting narratives, county audits, call and SMS drafting go live.
+3. **Phones and SMS (week one)**: Twilio account, buy a number, set
+   `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`,
+   `APP_BASE_URL`, and flip `TELEPHONY_MOCK=false`. Point the number's SMS
+   webhook at `/api/webhooks/twilio/sms`. Outbound SMS, click-to-call, and
+   the AI voice caller (turn-based over Twilio Voice) are already wired.
+   **Register an A2P 10DLC campaign in the Twilio console before texting at
+   volume; US carriers require it and approval takes days.** TCPA basics are
+   enforced in code: DNC hard stops, STOP auto-opt-out, calling hours.
+4. **Billing (when charging)**: Stripe account, a Pro price, set
+   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_PRO`, and point a webhook at
+   `/api/webhooks/stripe` (secret in `STRIPE_WEBHOOK_SECRET`). Checkout,
+   portal, and plan mirroring are built.
+5. **Property data (when contracted)**: `DATATREE_API_KEY` and
+   `DATATREE_MOCK=false`. The connector normalizes live payloads into the
+   same shape the whole app already runs on.
+6. **Domain + Sentry**: point the domain at Render, set both Sentry DSNs.
+
+What no code can shortcut: A2P/TCPA registration approval, DataTree
+contracting, and live end-to-end carrier testing with a real number. Plan a
+week of shakedown between credentials landing and charging customers.
+
 ## What is deliberately out
 
 No real estate payment processing, ever; closings happen at title companies and brokerages. Stripe subscriptions, Twilio sending, email/calendar sync, and Lob mail fulfillment are out of this build with connector slots and schema hooks in place. The core deal engine is asset-class agnostic: everything vertical-specific lives in `backend/app/role_configs.json` and the role modules, never in the core.
