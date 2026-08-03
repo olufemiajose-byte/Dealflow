@@ -228,6 +228,39 @@ def run_ai_batch(session_id: str, user: CurrentUser = Depends(get_current_user))
     return {"processed": len(results), "remaining": remaining, "results": results}
 
 
+class QuickCallIn(BaseModel):
+    contact_id: str
+
+
+@router.post("/dialer/quick-call", status_code=201)
+def quick_call(body: QuickCallIn, user: CurrentUser = Depends(get_current_user)):
+    """One-off outbound call to a contact, started from anywhere (the Messages
+    thread, a contact row, a deal). Wraps a single-call agent session so the
+    disposition flow, logging, and DNC rules are identical to the dialer."""
+    contact = q1("select * from contacts where id = %s and org_id = %s", (body.contact_id, user.org_id))
+    if not contact:
+        raise HTTPException(404, "Contact not found")
+    if contact.get("dnc"):
+        raise HTTPException(422, "Contact is on the do-not-call list.")
+    if not contact.get("phone"):
+        raise HTTPException(422, "Contact has no phone number.")
+    deal = q1(
+        "select id from deals where primary_contact_id = %s and org_id = %s and status = 'active' order by updated_at desc limit 1",
+        (body.contact_id, user.org_id),
+    )
+    session = q1(
+        "insert into call_sessions (org_id, user_id, mode, name, script) values (%s, %s, 'agent', %s, %s) returning id",
+        (user.org_id, user.id, f"Quick call: {contact['first_name']} {contact['last_name']}", DEFAULT_SCRIPT),
+    )
+    call = q1(
+        "insert into calls (org_id, session_id, contact_id, deal_id, mode, phone, status, queue_position, started_at) values (%s, %s, %s, %s, 'agent', %s, 'in_progress', 0, now()) returning *",
+        (user.org_id, session["id"], contact["id"], deal["id"] if deal else None, contact["phone"]),
+    )
+    dial = TwilioConnector().place_call(contact["phone"])
+    return {"call": call, "dial": dial, "telephony_mock": is_mock(),
+            "contact": {k: contact[k] for k in ("id", "first_name", "last_name", "phone")}}
+
+
 # Messages ----------------------------------------------------------------------
 
 @router.get("/messages/threads")

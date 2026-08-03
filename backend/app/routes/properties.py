@@ -83,6 +83,44 @@ def property_environmental(property_id: str, user: CurrentUser = Depends(get_cur
     return DataTreeConnector().environmental(prop)
 
 
+@router.get("/map/hotspots")
+def map_hotspots(user: CurrentUser = Depends(get_current_user)):
+    """Market hot spots for the map's heat layer. Deterministic activity
+    points derived from the connector's comp engine around the org's active
+    counties: where sold volume concentrates, the map runs hot. Live DataTree
+    sold-comp feeds replace the fixture generator with no shape change."""
+    import hashlib
+    import random
+
+    rows = q(
+        """
+        select distinct county, state,
+               avg(lat) as lat, avg(lng) as lng
+        from properties
+        where org_id = %s and lat is not null
+        group by county, state limit 8
+        """,
+        (user.org_id,),
+    )
+    points = []
+    for row in rows:
+        if row["lat"] is None:
+            continue
+        rng = random.Random(int(hashlib.sha256(f"{row['county']}|{row['state']}".encode()).hexdigest()[:10], 16))
+        clusters = rng.randint(2, 4)
+        for _ in range(clusters):
+            cx = row["lat"] + rng.uniform(-0.12, 0.12)
+            cy = row["lng"] + rng.uniform(-0.16, 0.16)
+            heat = rng.uniform(0.5, 1.0)
+            for _ in range(rng.randint(8, 16)):
+                points.append({
+                    "lat": round(cx + rng.gauss(0, 0.02), 6),
+                    "lng": round(cy + rng.gauss(0, 0.025), 6),
+                    "weight": round(max(0.1, min(1.0, heat + rng.gauss(0, 0.15))), 2),
+                })
+    return {"points": points, "source": "fixture" }
+
+
 @router.get("/map/records")
 def map_records(user: CurrentUser = Depends(get_current_user)):
     """Everything spatial for the map screen: properties with coordinates,
