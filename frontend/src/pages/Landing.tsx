@@ -62,13 +62,13 @@ export default function Landing() {
 
       {/* Hero */}
       <div style={{ textAlign: "center", padding: "9vh 6vw 6vh", background: "radial-gradient(900px 400px at 50% -10%, var(--emerald-dim), transparent)" }}>
-        <div className="pill" style={{ marginBottom: 18 }}>Built for {AUDIENCES.length} kinds of operators. Configured for one: you.</div>
-        <h1 style={{ fontSize: "clamp(34px, 5.5vw, 58px)", lineHeight: 1.08, letterSpacing: "-0.03em", maxWidth: 860, margin: "0 auto" }}>
-          The Operating System for Real Estate.
+        <div className="pill" style={{ marginBottom: 18 }}>The Operating System for Real Estate</div>
+        <h1 style={{ fontSize: "clamp(34px, 5.5vw, 60px)", lineHeight: 1.06, letterSpacing: "-0.03em", maxWidth: 900, margin: "0 auto" }}>
+          The Super App for<br />Real Estate Investors.
         </h1>
-        <p style={{ color: "var(--text-dim)", fontSize: 17, maxWidth: 620, margin: "18px auto 0", lineHeight: 1.6 }}>
-          Deals, CRM, marketing, dialer, AI, documents, underwriting, maps, and KPIs in one place.
-          Stop running your business across seven apps. Run it on the system that runs it with you.
+        <p style={{ color: "var(--text-dim)", fontSize: 17, maxWidth: 640, margin: "18px auto 0", lineHeight: 1.6 }}>
+          Deals, CRM, dialer, AI cold caller, texting, maps, underwriting, contracts, and KPIs in one place.
+          Stop running your business across seven apps. Run it on the one that runs it with you.
         </p>
         <div style={{ marginTop: 28, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <button className="primary" style={{ padding: "13px 30px", fontSize: 15.5 }} onClick={() => setAuthOpen("signup")}>

@@ -94,6 +94,86 @@ def delete_contact(contact_id: str, user: CurrentUser = Depends(get_current_user
         raise HTTPException(404, "Contact not found")
 
 
+@router.post("/contacts/import")
+async def import_contacts(request: __import__("fastapi").Request, user: CurrentUser = Depends(get_current_user)):
+    """CSV list import: the front door for skip-traced lists headed to the
+    dialer and texting. Flexible header matching (first name / firstname /
+    first, phone / phone1 / mobile, etc). Dedupes by phone within the org.
+    Body: raw CSV text or multipart file field named 'file'."""
+    import csv
+    import io as _io
+    import re as _re
+
+    content_type = request.headers.get("content-type", "")
+    if "multipart" in content_type:
+        form = await request.form()
+        upload = form.get("file")
+        if upload is None:
+            raise HTTPException(422, "Attach the CSV as a form field named file")
+        raw = (await upload.read()).decode("utf-8", "replace")
+        default_type = str(form.get("contact_type") or "seller")
+    else:
+        raw = (await request.body()).decode("utf-8", "replace")
+        default_type = request.query_params.get("contact_type", "seller")
+    if default_type not in CONTACT_TYPES:
+        raise HTTPException(422, "Unknown contact type")
+    if len(raw) > 5_000_000:
+        raise HTTPException(422, "File too large. 5 MB per import.")
+
+    def norm(h: str) -> str:
+        return _re.sub(r"[^a-z0-9]", "", h.lower())
+
+    ALIASES = {
+        "first_name": {"firstname", "first", "ownerfirstname", "fname"},
+        "last_name": {"lastname", "last", "ownerlastname", "lname", "surname"},
+        "phone": {"phone", "phone1", "phonenumber", "mobile", "cell", "mobilephone", "cellphone", "wirelessphone1", "phone1number"},
+        "email": {"email", "emailaddress", "email1"},
+        "mailing_address": {"mailingaddress", "mailaddress", "owneraddress", "address", "propertyaddress", "mailingstreet"},
+    }
+
+    reader = csv.reader(_io.StringIO(raw))
+    rows = list(reader)
+    if len(rows) < 2:
+        raise HTTPException(422, "CSV needs a header row and at least one data row")
+    header = [norm(h) for h in rows[0]]
+    colmap: dict[str, int] = {}
+    for field, aliases in ALIASES.items():
+        for i, h in enumerate(header):
+            if h == norm(field) or h in aliases:
+                colmap[field] = i
+                break
+    if "phone" not in colmap and "email" not in colmap:
+        raise HTTPException(422, f"Could not find a phone or email column. Headers seen: {rows[0][:12]}")
+
+    existing_phones = {
+        _re.sub(r"\D", "", r["phone"] or "")[-10:]
+        for r in q("select phone from contacts where org_id = %s and phone is not null", (user.org_id,))
+    }
+    created = skipped = 0
+    for row in rows[1:5001]:
+        def val(f: str) -> str:
+            i = colmap.get(f)
+            return row[i].strip() if i is not None and i < len(row) else ""
+        phone = val("phone")
+        digits = _re.sub(r"\D", "", phone)[-10:]
+        if digits and digits in existing_phones:
+            skipped += 1
+            continue
+        if not phone and not val("email"):
+            skipped += 1
+            continue
+        execute(
+            "insert into contacts (org_id, first_name, last_name, phone, email, mailing_address, contact_type) values (%s, %s, %s, %s, %s, %s, %s)",
+            (user.org_id, val("first_name")[:100], val("last_name")[:100], phone[:40] or None,
+             val("email")[:200] or None, val("mailing_address")[:400] or None, default_type),
+        )
+        if digits:
+            existing_phones.add(digits)
+        created += 1
+    log_activity(user.org_id, "automation", f"List imported: {created} contacts created, {skipped} skipped as duplicates or empty", created_by=user.id)
+    return {"created": created, "skipped": skipped}
+
+
 # Tasks ------------------------------------------------------------------------
 
 @router.get("/tasks")

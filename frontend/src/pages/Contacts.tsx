@@ -51,7 +51,36 @@ export default function Contacts() {
           <h1>Contacts</h1>
           <div className="page-sub">Every relationship carries a last-touch date. Gaps surface in your briefing.</div>
         </div>
-        <button className="primary" onClick={() => setShowNew(true)}>New contact</button>
+        <div style={{ display: "flex", gap: 8 }}>
+          <label className="small" style={{ display: "inline-flex", alignItems: "center", cursor: "pointer", border: "1px solid var(--border-strong)", borderRadius: 8, padding: "6px 14px", fontWeight: 600, fontSize: 13.5, background: "var(--card)", margin: 0, color: "var(--text)" }}>
+            Import list (CSV)
+            <input
+              type="file" accept=".csv,text/csv" style={{ display: "none" }}
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const fd = new FormData();
+                fd.append("file", file);
+                fd.append("contact_type", typeFilter || "seller");
+                try {
+                  const res = await fetch("/api/contacts/import", {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${localStorage.getItem("df_token")}` },
+                    body: fd,
+                  });
+                  const data = await res.json();
+                  if (!res.ok) throw new Error(data.detail || "Import failed");
+                  toast(`Imported ${data.created} contacts, ${data.skipped} skipped. Queue them in the dialer.`);
+                  load();
+                } catch (err: any) {
+                  toast(err.message);
+                }
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <button className="primary" onClick={() => setShowNew(true)}>New contact</button>
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
