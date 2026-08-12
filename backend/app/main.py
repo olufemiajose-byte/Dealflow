@@ -14,7 +14,7 @@ from .middleware import (
 from .routes import (
     admin, ai, auth_routes, briefings, campaigns, config_routes, crm, deals,
     documents, knowledge, kpis, onboarding, orgs, properties, telephony,
-    webhooks, billing,
+    webhooks, billing, tiles,
 )
 
 setup_logging()
@@ -60,7 +60,7 @@ app.add_middleware(
 for module in (
     config_routes, auth_routes, orgs, deals, crm, properties, documents,
     campaigns, onboarding, briefings, ai, knowledge, kpis, admin, telephony,
-    webhooks, billing,
+    webhooks, billing, tiles,
 ):
     app.include_router(module.router)
 

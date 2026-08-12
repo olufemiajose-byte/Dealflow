@@ -25,31 +25,14 @@ function rasterStyle(name: string, tiles: string[], attribution: string): any {
   };
 }
 
+// Tiles load through the backend proxy: one place to swap providers,
+// server-side caching, no CORS, and generated fallback tiles if the
+// upstream is unreachable, so the map never renders blank.
 const BASEMAPS: Record<string, { label: string; style: any }> = {
-  satellite: {
-    label: "Satellite",
-    style: rasterStyle("satellite",
-      ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
-      "Esri, Maxar, Earthstar Geographics"),
-  },
-  streets: {
-    label: "Streets",
-    style: rasterStyle("streets",
-      ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
-      "© OpenStreetMap contributors"),
-  },
-  dark: {
-    label: "Dark",
-    style: rasterStyle("dark",
-      ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
-      "© OpenStreetMap contributors © CARTO"),
-  },
-  terrain: {
-    label: "Terrain",
-    style: rasterStyle("terrain",
-      ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],
-      "Esri, USGS"),
-  },
+  satellite: { label: "Satellite", style: rasterStyle("satellite", ["/api/tiles/satellite/{z}/{x}/{y}.png"], "Esri, Maxar, Earthstar Geographics") },
+  streets: { label: "Streets", style: rasterStyle("streets", ["/api/tiles/streets/{z}/{x}/{y}.png"], "© OpenStreetMap contributors") },
+  dark: { label: "Dark", style: rasterStyle("dark", ["/api/tiles/dark/{z}/{x}/{y}.png"], "© OpenStreetMap contributors © CARTO") },
+  terrain: { label: "Terrain", style: rasterStyle("terrain", ["/api/tiles/terrain/{z}/{x}/{y}.png"], "Esri, USGS") },
 };
 
 // Role-specific filter vocabulary. Same map engine, different lens.

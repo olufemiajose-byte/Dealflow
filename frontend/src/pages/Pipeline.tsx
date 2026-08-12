@@ -57,6 +57,11 @@ export default function Pipeline() {
 
   const active = deals.filter((d) => !["closed_lost", "filtered_out"].includes(d.stage));
   const filteredOut = deals.filter((d) => ["closed_lost", "filtered_out"].includes(d.stage));
+  const open = active.filter((d) => d.stage !== "closed_won");
+  const pipelineValue = open.reduce((a, d) => a + Number(d.value || 0), 0);
+  const weightedValue = open.reduce((a, d) => a + Number(d.value || 0) * Number(d.probability || 0), 0);
+  const wonValue = active.filter((d) => d.stage === "closed_won").reduce((a, d) => a + Number(d.value || 0), 0);
+  const colValue = (col: any[]) => col.reduce((a, d) => a + Number(d.value || 0), 0);
 
   return (
     <div style={{ maxWidth: "none" }}>
@@ -65,7 +70,21 @@ export default function Pipeline() {
           <h1>Pipeline</h1>
           <div className="page-sub">Every opportunity moves forward or gets filtered out. Nothing sits.</div>
         </div>
-        <button className="primary" onClick={() => setShowNew(true)}>New opportunity</button>
+        <div style={{ display: "flex", gap: 22, alignItems: "center", flexWrap: "wrap" }}>
+          <div>
+            <div className="stat-label">Pipeline value</div>
+            <div className="stat-value em" style={{ fontSize: 21 }}>${pipelineValue.toLocaleString()}</div>
+          </div>
+          <div>
+            <div className="stat-label">Weighted</div>
+            <div className="stat-value" style={{ fontSize: 21 }}>${Math.round(weightedValue).toLocaleString()}</div>
+          </div>
+          <div>
+            <div className="stat-label">Won</div>
+            <div className="stat-value" style={{ fontSize: 21 }}>${wonValue.toLocaleString()}</div>
+          </div>
+          <button className="primary" onClick={() => setShowNew(true)}>New opportunity</button>
+        </div>
       </div>
 
       <div className="kanban">
@@ -86,7 +105,9 @@ export default function Pipeline() {
             >
               <div className="kanban-col-head">
                 <span>{(labels as any)[stage] || stage}</span>
-                <span style={{ color: "var(--text-faint)", fontWeight: 500 }}>{col.length}</span>
+                <span style={{ color: "var(--text-faint)", fontWeight: 500 }}>
+                  {col.length}{colValue(col) > 0 ? ` · $${colValue(col).toLocaleString()}` : ""}
+                </span>
               </div>
               {col.map((d) => {
                 const overdue = d.next_action_due && new Date(d.next_action_due) < new Date(new Date().toDateString());

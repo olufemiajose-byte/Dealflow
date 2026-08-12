@@ -20,6 +20,17 @@ def chat(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
     return coo_chat(user.org_id, user.id, body.messages)
 
 
+@router.post("/coach")
+def coach(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
+    """Support and training: best practices for the caller's identity,
+    blended with the org's own SOPs. Reads nothing from the pipeline and
+    writes nothing."""
+    from ..services.coach import coach_chat
+    if not body.messages:
+        raise HTTPException(422, "Send at least one message")
+    return coach_chat(user.org_id, user.id, body.messages)
+
+
 @router.post("/execute")
 def execute(body: ExecuteActionIn, user: CurrentUser = Depends(get_current_user)):
     """Commit a write the user confirmed in the UI."""
