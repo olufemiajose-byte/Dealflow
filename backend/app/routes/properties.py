@@ -82,6 +82,7 @@ def property_refresh(property_id: str, user: CurrentUser = Depends(get_current_u
                 "state": prop.get("state"),
             },
             force_refresh=True,
+            property_id=property_id,
         )
     except PropertyDataUnavailableError as exc:
         raise HTTPException(503, f"{exc.message} {exc.next_step}")

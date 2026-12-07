@@ -341,7 +341,12 @@ class DataTreeConnector:
         }
 
 
-def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
+def fetch_and_store(
+    org_id: str,
+    params: dict[str, Any],
+    force_refresh: bool = False,
+    property_id: str | None = None,
+) -> dict[str, Any]:
     """Search, normalize into properties, cache the payload with fetched_at.
     An existing row fresher than 30 days is returned as-is unless force_refresh
     is set or a demo row is encountered while running in live mode."""
@@ -360,6 +365,10 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
     if data.get("apn"):
         existing = q1(
             "select * from properties where org_id = %s and apn = %s", (org_id, data["apn"]),
+        )
+    if existing is None and property_id:
+        existing = q1(
+            "select * from properties where id = %s and org_id = %s", (property_id, org_id),
         )
     preserve_existing = (
         existing is not None
@@ -396,14 +405,15 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
     if existing:
         return q1(
             """
-            update properties set address = %s, city = %s, state = %s, zip = %s, county = %s,
+            update properties set apn = coalesce(%s, apn),
+              address = %s, city = %s, state = %s, zip = %s, county = %s,
               lat = %s, lng = %s, acreage = %s, property_type = %s, datatree_payload = %s,
               datatree_fetched_at = now(), flood_zone = %s, wetlands = %s, slope_flag = %s,
               utilities = %s, last_sale_price = %s, last_sale_date = %s, assessed_value = %s,
               owner_name = %s, owner_mailing_address = %s
             where id = %s and org_id = %s returning *
             """,
-            fields + (existing["id"], org_id),
+            (data.get("apn"),) + fields + (existing["id"], org_id),
         )
     return q1(
         """

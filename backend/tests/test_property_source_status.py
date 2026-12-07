@@ -330,11 +330,65 @@ def test_partial_live_report_preserves_saved_non_demo_fields(monkeypatch):
 
     monkeypatch.setattr(datatree, "q1", fake_q1)
     datatree.fetch_and_store("org-1", {"apn": "55-66-77"}, force_refresh=True)
-    # lat (index 5), lng (index 6), updated owner_name (index 17), and cleared owner_mailing_address (index 18)
-    assert captured["params"][5] == 30.27
-    assert captured["params"][6] == -97.74
-    assert captured["params"][17] == "Updated Owner LLC"
-    assert captured["params"][18] is None
+    # apn (0), lat (6), lng (7), updated owner_name (18), cleared owner_mailing_address (19)
+    assert captured["params"][6] == 30.27
+    assert captured["params"][7] == -97.74
+    assert captured["params"][18] == "Updated Owner LLC"
+    assert captured["params"][19] is None
+
+
+def test_address_only_refresh_updates_existing_property_in_place(monkeypatch):
+    monkeypatch.setattr(datatree, "get_settings", lambda: _live_settings(api_key="configured"))
+    monkeypatch.setattr(
+        DataTreeConnector,
+        "_live_search",
+        lambda self, params: {
+            "apn": None,
+            "address": "100 Main St",
+            "city": "Austin",
+            "state": "TX",
+            "zip": "78701",
+            "county": "Travis",
+            "lat": 30.27,
+            "lng": -97.74,
+            "acreage": 5.0,
+            "property_type": None,
+            "owner_name": "Acme Holdings LLC",
+            "owner_mailing_address": None,
+            "assessed_value": 100000,
+            "last_sale_price": None,
+            "last_sale_date": None,
+            "legal_description": None,
+            "source": "live",
+            "raw": {"Reports": [{"Data": {"OwnerInformation": {"OwnerNames": "Acme Holdings LLC"}}}]},
+        },
+    )
+    existing_row = {
+        "id": "prop-addr-only",
+        "apn": None,
+        "address": "100 Main St",
+        "county": "Travis",
+        "state": "TX",
+        "datatree_payload": None,
+    }
+    captured = {}
+
+    def fake_q1(sql, params):
+        if sql.strip().startswith("select * from properties where id = %s"):
+            return existing_row
+        captured["sql"] = sql.strip()
+        captured["params"] = params
+        return existing_row
+
+    monkeypatch.setattr(datatree, "q1", fake_q1)
+    datatree.fetch_and_store(
+        "org-1",
+        {"apn": None, "address": "100 Main St", "county": "Travis", "state": "TX"},
+        force_refresh=True,
+        property_id="prop-addr-only",
+    )
+    assert captured["sql"].startswith("update properties set")
+    assert captured["params"][-2] == "prop-addr-only"
 
 
 def test_property_refresh_uses_updated_property_id_for_deals(monkeypatch):
