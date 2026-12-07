@@ -14,6 +14,7 @@ from typing import Any
 from ..db import q1
 from ..playbooks import playbook_for
 from .anthropic_client import complete, ai_available
+from .coo import normalize_messages
 from .knowledge import search as knowledge_search
 
 
@@ -54,6 +55,12 @@ def coach_chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any
 
     playbook_text = "\n\n".join(f"[{s['title']}]\n{s['content']}" for s in playbook_for(role_key))
     org_text = "\n".join(f"[org {k['kind']}] {k['content'][:500]}" for k in org_sops) or "None uploaded yet."
+    normalized = normalize_messages(messages, limit=16)
+    if not normalized:
+        return {
+            "message": "Ask a specific operating question and I will pull the relevant playbook section.",
+            "sources": [s["title"] for s in sections],
+        }
     result = complete(
         org_id, user_id,
         system=(
@@ -67,7 +74,7 @@ def coach_chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any
             f"IDENTITY PLAYBOOK ({role_key}):\n{playbook_text}\n\n"
             f"THIS ORG'S OWN SOPS AND LESSONS:\n{org_text}"
         ),
-        messages=messages[-16:],
+        messages=normalized,
         tier="drafting",
         max_tokens=800,
     )

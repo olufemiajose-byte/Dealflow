@@ -5,6 +5,7 @@ it. Context on every turn: the user's profile, the onboarding transcript
 retrieval, the live pipeline, and the knowledge layer. Prompt caching keeps
 the standing context cheap.
 """
+from datetime import date
 from typing import Any
 
 from ..db import q, q1
@@ -81,12 +82,35 @@ def _pipeline_context(org_id: str) -> str:
     return "\n".join(lines)
 
 
+def normalize_messages(messages: list[dict], limit: int = 24) -> list[dict[str, str]]:
+    """Retain prior user/assistant turns while keeping message order valid for Anthropic."""
+    cleaned: list[dict[str, str]] = []
+    for raw in messages or []:
+        role = raw.get("role")
+        content = str(raw.get("content") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        if cleaned and cleaned[-1]["role"] == role:
+            cleaned[-1]["content"] = f"{cleaned[-1]['content']}\n\n{content}"
+        else:
+            cleaned.append({"role": role, "content": content})
+    if limit > 0 and len(cleaned) > limit:
+        cleaned = cleaned[-limit:]
+    while cleaned and cleaned[0]["role"] != "user":
+        cleaned.pop(0)
+    return cleaned
+
+
 def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
     profile = q1("select * from profiles where org_id = %s and user_id = %s", (org_id, user_id)) or {}
     role = get_role(profile.get("role_key") or "land_investor")
-    last_user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
-    if not ai_available():
-        return _mock_chat(org_id, last_user)
+    normalized = normalize_messages(messages, limit=24)
+    last_user = next(
+        (m["content"] for m in reversed(normalized) if m["role"] == "user"),
+        next((str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"), ""),
+    )
+    if not ai_available() or not normalized:
+        return _mock_chat(org_id, last_user, normalized)
 
     knowledge = context_block(org_id, str(last_user)[:300], 6)
     system = (
@@ -96,6 +120,8 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         "Register: calm, direct, operator. No hype. Periods and commas only, never em dashes or en dashes.\n"
         "When the user asks you to do something that changes data, call the matching tool. The UI asks the "
         "user to confirm before anything commits, so propose decisively.\n"
+        "For established operators, prioritize identifying stalled decisions, proposing the highest-leverage "
+        "next step, and drafting concise decision briefs grounded strictly in the live pipeline below.\n"
         "The heartbeat rule: every deal must carry a score, an owner, a probability, and a next action with "
         "a due date. If you see a violation, say so and propose the fix.\n\n"
         f"USER PROFILE: role {profile.get('role_key')}, goals {profile.get('goals')}, "
@@ -108,7 +134,7 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
     result = complete(
         org_id, user_id,
         system=system,
-        messages=messages[-24:],
+        messages=normalized,
         tier="reasoning",
         max_tokens=1500,
         tools=COO_TOOLS,
@@ -126,7 +152,7 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
     if not text and proposed:
         text = "Here is what I propose. Confirm and I will write it."
     if not text:
-        return _mock_chat(org_id, last_user)
+        return _mock_chat(org_id, last_user, normalized)
     return {"message": text, "proposed_actions": proposed}
 
 
@@ -144,29 +170,182 @@ def _action_label(tool: str, inp: dict) -> str:
     return tool
 
 
-def _mock_chat(org_id: str, last_user: str) -> dict[str, Any]:
-    counts = q(
-        "select stage, count(*) as n from deals where org_id = %s and status = 'active' group by stage order by n desc",
-        (org_id,),
-    )
-    defects = q1(
+def _is_stalled(deal: dict[str, Any], today: date) -> bool:
+    if deal.get("stage") in ("closed_won", "closed_lost", "filtered_out"):
+        return False
+    next_action = (deal.get("next_action") or "").strip()
+    due = deal.get("next_action_due")
+    if not next_action or due is None:
+        return True
+    if isinstance(due, str):
+        try:
+            due = date.fromisoformat(due[:10])
+        except ValueError:
+            return True
+    return due < today
+
+
+def _stall_reason(deal: dict[str, Any], today: date) -> str:
+    if not (deal.get("next_action") or "").strip():
+        return "missing next action"
+    due = deal.get("next_action_due")
+    if due is None:
+        return "missing due date"
+    if isinstance(due, str):
+        try:
+            due = date.fromisoformat(due[:10])
+        except ValueError:
+            return "invalid due date"
+    if due < today:
+        return f"next action overdue since {due.isoformat()}"
+    return f"next action due {due.isoformat()}"
+
+
+def _format_money(val: Any) -> str:
+    if val is None:
+        return "unvalued"
+    try:
+        return f"${float(val):,.0f}"
+    except (TypeError, ValueError):
+        return str(val)
+
+
+def _find_referenced_deal(deals: list[dict[str, Any]], messages: list[dict[str, str]]) -> dict[str, Any] | None:
+    """Match a deal mentioned in the latest user turn or prior assistant answer."""
+    if not deals or not messages:
+        return None
+    for msg in reversed(messages):
+        haystack = msg.get("content", "").lower()
+        for deal in deals:
+            title = (deal.get("title") or "").strip().lower()
+            deal_id = str(deal.get("id") or "").lower()
+            if (title and title in haystack) or (deal_id and deal_id in haystack):
+                return deal
+    return None
+
+
+def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | None = None) -> dict[str, Any]:
+    today = date.today()
+    deals = q(
         """
-        select count(*) as n from deals where org_id = %s and status = 'active'
-          and stage not in ('closed_won','closed_lost','filtered_out')
-          and (next_action is null or next_action = '' or next_action_due is null or next_action_due < current_date)
+        select d.id, d.title, d.stage, d.score, d.probability, d.value, d.next_action,
+               d.next_action_due, u.full_name as owner
+        from deals d left join users u on u.id = d.owner_user_id
+        where d.org_id = %s and d.status = 'active'
+        order by d.next_action_due asc nulls first, d.value desc nulls last, d.updated_at desc
+        limit 40
         """,
         (org_id,),
-    )
+    ) or []
     due = q1(
         "select count(*) as n from tasks where org_id = %s and not done and due_date <= current_date",
         (org_id,),
-    )
-    summary = ", ".join(f"{c['n']} in {c['stage']}" for c in counts[:5]) or "an empty pipeline"
+    ) or {"n": 0}
+    open_deals = [d for d in deals if d.get("stage") not in ("closed_won", "closed_lost", "filtered_out")]
+    stalled = [d for d in open_deals if _is_stalled(d, today)]
+    prompt = (last_user or "").lower()
+    referenced = _find_referenced_deal(open_deals, messages or [])
+    header = "Grounded data mode (Anthropic API key not configured)."
+
+    if any(k in prompt for k in ("stalled", "blocked", "overdue", "heartbeat", "defect", "missing next action")):
+        if not stalled:
+            return {
+                "message": (
+                    f"{header} No active deals are currently stalled or missing a dated next action. "
+                    f"Active deals tracked: {len(open_deals)}. Open tasks due today or earlier: {due['n']}."
+                ),
+                "proposed_actions": [],
+            }
+        lines = [f"{header} Stalled decisions requiring an operator call ({len(stalled)} of {len(open_deals)} active deals):"]
+        for d in stalled[:5]:
+            lines.append(
+                f"- {d['title']} ({d['stage']}, {_format_money(d.get('value'))}, owner {d.get('owner') or 'unassigned'}): "
+                f"{_stall_reason(d, today)}."
+            )
+        proposed = []
+        for d in stalled[:2]:
+            action_text = f"Review {d['stage']} blocker and confirm owner next step for {d['title']}"
+            proposed.append({
+                "type": "set_next_action",
+                "label": _action_label("set_next_action", {"next_action": action_text}),
+                "payload": {"deal_id": d["id"], "next_action": action_text, "due_in_days": 1},
+            })
+        lines.append("Confirm a proposed next action below to write and log it immediately.")
+        return {"message": "\n".join(lines), "proposed_actions": proposed}
+
+    if any(k in prompt for k in ("decision brief", "brief", "memo", "executive summary")):
+        if not open_deals:
+            return {
+                "message": (
+                    f"{header} Cannot draft a deal decision brief yet because your active pipeline is empty. "
+                    f"Open tasks due: {due['n']}. Add or import an active deal first."
+                ),
+                "proposed_actions": [],
+            }
+        focus = referenced or (stalled[0] if stalled else open_deals[0])
+        total_value = sum(float(d.get("value") or 0) for d in open_deals)
+        brief_lines = [
+            f"Decision Brief: {focus['title']}",
+            f"Stage: {focus['stage']} | Value: {_format_money(focus.get('value'))} | Score: {focus.get('score')} | Owner: {focus.get('owner') or 'unassigned'}",
+            f"Current status: {_stall_reason(focus, today)}.",
+            f"Portfolio snapshot: {len(open_deals)} active deals totaling {_format_money(total_value)}, {len(stalled)} stalled decisions, {due['n']} tasks due.",
+            f"Recommended decision: assign a dated owner commitment on {focus['title']} before advancing past {focus['stage']}.",
+        ]
+        body = "\n".join(brief_lines)
+        title = f"Decision brief: {focus['title']}"
+        return {
+            "message": f"{header}\n\n{body}\n\nConfirm below to save this brief to the deal record.",
+            "proposed_actions": [
+                {
+                    "type": "save_draft",
+                    "label": _action_label("save_draft", {"title": title}),
+                    "payload": {
+                        "deal_id": focus["id"],
+                        "title": title,
+                        "doc_type": "decision_brief",
+                        "body": body,
+                    },
+                }
+            ],
+        }
+
+    if any(k in prompt for k in ("next step", "next action", "propose", "move forward", "unblock", "what should")):
+        if not open_deals:
+            return {
+                "message": (
+                    f"{header} No active deals are in the pipeline to propose a next step on. "
+                    f"Open tasks due: {due['n']}."
+                ),
+                "proposed_actions": [],
+            }
+        focus = referenced or (stalled[0] if stalled else open_deals[0])
+        action_text = f"Confirm {focus['stage']} decision owner and target date for {focus['title']}"
+        return {
+            "message": (
+                f"{header} Highest-priority active deal: {focus['title']} ({focus['stage']}, "
+                f"{_format_money(focus.get('value'))}, {_stall_reason(focus, today)}). "
+                f"Proposed next step: {action_text}. Confirm below to write and log it."
+            ),
+            "proposed_actions": [
+                {
+                    "type": "set_next_action",
+                    "label": _action_label("set_next_action", {"next_action": action_text}),
+                    "payload": {"deal_id": focus["id"], "next_action": action_text, "due_in_days": 1},
+                }
+            ],
+        }
+
+    stage_counts: dict[str, int] = {}
+    for d in open_deals:
+        stage_counts[d["stage"]] = stage_counts.get(d["stage"], 0) + 1
+    summary = ", ".join(
+        f"{n} in {stage}" for stage, n in sorted(stage_counts.items(), key=lambda x: -x[1])[:5]
+    ) or "an empty pipeline"
     return {
         "message": (
-            "The full COO comes online when an Anthropic API key is configured. From live data right now: "
-            f"you have {summary}. Deals missing a current next action: {defects['n']}. Tasks due: {due['n']}. "
-            "The pipeline view and briefing carry the one-click fixes."
+            f"{header} From live data right now: you have {summary}. "
+            f"Stalled decisions missing a current next action: {len(stalled)}. Tasks due: {due['n']}. "
+            "Ask me to identify stalled decisions, propose a next step, or draft a decision brief."
         ),
         "proposed_actions": [],
     }

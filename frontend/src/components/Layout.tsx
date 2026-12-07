@@ -1,11 +1,12 @@
 // The OS shell. Sidebar is the five pillars as configured for this role;
 // modules the role does not need are absent, not grayed out.
 import { useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useSession } from "../store";
 import Chat from "./Chat";
 
 const I = {
+  agent: <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />,
   dash: <path d="M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z" />,
   markets: <path d="M3 21h18M6 21V10l6-7 6 7v11M10 21v-6h4v6" />,
   campaigns: <path d="M3 11l18-7-7 18-2.5-7.5L3 11z" />,
@@ -69,9 +70,11 @@ export function applyTheme(t: string) {
 
 export default function Layout() {
   const { flags, user, org, logout } = useSession();
+  const { pathname } = useLocation();
   const [chatOpen, setChatOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(getTheme());
+  const isAgentHome = pathname === "/";
   const pickTheme = (t: string) => {
     applyTheme(t);
     setTheme(t);
@@ -89,6 +92,9 @@ export default function Layout() {
         <div className="logo">Deal<span>Flow</span></div>
         <div className="logo-sub">{flags.label || "Operating System"}{flags.tier === "light" ? " · Expanding" : ""}</div>
         <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)} end>
+          <Icon d={I.agent} /> COO Workspace
+        </NavLink>
+        <NavLink to="/dashboard" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
           <Icon d={I.dash} /> Dashboard
         </NavLink>
         {pillarOrder.map((pk) => {
@@ -137,12 +143,14 @@ export default function Layout() {
         </div>
       </main>
 
-      {chatOpen ? (
-        <Chat onClose={() => setChatOpen(false)} />
-      ) : (
-        <button className="primary coo-fab" onClick={() => setChatOpen(true)}>
-          Ask your COO
-        </button>
+      {!isAgentHome && (
+        chatOpen ? (
+          <Chat onClose={() => setChatOpen(false)} />
+        ) : (
+          <button className="primary coo-fab" onClick={() => setChatOpen(true)}>
+            Ask your COO
+          </button>
+        )
       )}
     </div>
   );
