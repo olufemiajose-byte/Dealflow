@@ -12,6 +12,9 @@ from backend.app.routes import ai, documents
 from backend.app.services import deal_review
 
 
+NOTE = "Permit confirmation is pending. Require occupancy ≥ 90% before closing."
+
+
 @pytest.fixture
 def review_accounts():
     try:
@@ -44,8 +47,8 @@ def review_accounts():
             (org_id, owner_id),
         ).fetchone()
         note_id, = db.execute(
-            "insert into notes (org_id, deal_id, body) values (%s, %s, 'Permit confirmation is pending.') returning id",
-            (org_id, deal_id),
+            "insert into notes (org_id, deal_id, body) values (%s, %s, %s) returning id",
+            (org_id, deal_id, NOTE),
         ).fetchone()
         yield accounts, str(deal_id), str(note_id), db
     finally:
@@ -76,7 +79,7 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
         assert context["Deal record"]["value"] == "4200000"
         assert context["Deal record"]["score"] == 74
         assert context["Deal record"]["probability"] == "0.62"
-        assert context["Note 1"]["excerpt"] == "Permit confirmation is pending."
+        assert context["Note 1"]["excerpt"] == NOTE
         assert context["Review criteria"] == "Confirm the permit before committee review."
         return {"text": "Hold for permit confirmation. [Note 1]"}
 
@@ -93,7 +96,7 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
     assert "Status: active." in review["document_body"]
     assert f"Owner: Review Team\nNext action: Confirm permit status\nNext action due: {due}" in review["document_body"]
     assert {"label": "Note 1", "target": f"deal-note-{note_id}"} in review["sources"]
-    assert f"(note {note_id})\nPermit confirmation is pending." in review["document_body"]
+    assert f"(note {note_id})\n{NOTE}" in review["document_body"]
     assert "[Review criteria]\nConfirm the permit before committee review." in review["document_body"]
     assert db.execute("select id from documents where deal_id = %s", (deal_id,)).fetchone() is None
 
@@ -110,6 +113,7 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
     pdf = client.get(f"/api/documents/{document_id}/pdf", headers=headers)
     assert pdf.status_code == 200
     assert pdf.content.startswith(b"%PDF")
+    assert b"<2265>" in pdf.content  # The embedded font maps a glyph to ≥.
     assert "filename*=UTF-8''Riverside%20%E2%80%93%20South%20review.pdf" in pdf.headers["Content-Disposition"]
 
 

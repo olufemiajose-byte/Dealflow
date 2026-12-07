@@ -8,6 +8,7 @@ generate from any deal, saved to documents, rendered to PDF on download.
 import io
 import re
 from datetime import date
+from pathlib import Path
 
 from fpdf import FPDF
 
@@ -79,17 +80,18 @@ def attach_transaction_checklist(org_id: str, deal: dict, role_key: str) -> None
 
 # PDF rendering ----------------------------------------------------------------
 
-class _Pdf(FPDF):
-    pass
+PDF_FONTS = Path(__file__).resolve().parents[1] / "assets" / "fonts"
 
 
 def render_pdf(title: str, body: str) -> bytes:
-    pdf = _Pdf(format="Letter")
+    pdf = FPDF(format="Letter")
+    pdf.add_font("DejaVu Sans", fname=PDF_FONTS / "DejaVuSans.ttf")
+    pdf.add_font("DejaVu Sans", style="B", fname=PDF_FONTS / "DejaVuSans-Bold.ttf")
     pdf.set_auto_page_break(auto=True, margin=22)
     pdf.add_page()
     pdf.set_margins(22, 22, 22)
-    pdf.set_font("Helvetica", "B", 15)
-    pdf.multi_cell(0, 8, _latin(title), new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("DejaVu Sans", "B", 15)
+    pdf.multi_cell(0, 8, title, new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
     for raw_line in body.splitlines():
         line = raw_line.rstrip()
@@ -97,23 +99,19 @@ def render_pdf(title: str, body: str) -> bytes:
             pdf.ln(3)
             continue
         if line.startswith("# "):
-            pdf.set_font("Helvetica", "B", 13)
-            pdf.multi_cell(0, 7, _latin(line[2:]), new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("DejaVu Sans", "B", 13)
+            pdf.multi_cell(0, 7, line[2:], new_x="LMARGIN", new_y="NEXT")
             pdf.ln(1)
         elif line.startswith("## "):
-            pdf.set_font("Helvetica", "B", 11)
-            pdf.multi_cell(0, 6, _latin(line[3:]), new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("DejaVu Sans", "B", 11)
+            pdf.multi_cell(0, 6, line[3:], new_x="LMARGIN", new_y="NEXT")
         elif line.startswith("- [ ] ") or line.startswith("- "):
-            pdf.set_font("Helvetica", "", 10)
+            pdf.set_font("DejaVu Sans", "", 10)
             text = line[6:] if line.startswith("- [ ] ") else line[2:]
             bullet = "[  ]  " if line.startswith("- [ ] ") else "•  "
-            pdf.multi_cell(0, 5.5, _latin(bullet + text), new_x="LMARGIN", new_y="NEXT")
+            pdf.multi_cell(0, 5.5, bullet + text, new_x="LMARGIN", new_y="NEXT")
         else:
-            pdf.set_font("Helvetica", "", 10)
-            pdf.multi_cell(0, 5.5, _latin(line), new_x="LMARGIN", new_y="NEXT")
+            pdf.set_font("DejaVu Sans", "", 10)
+            pdf.multi_cell(0, 5.5, line, new_x="LMARGIN", new_y="NEXT")
     out = pdf.output()
     return bytes(out)
-
-
-def _latin(text: str) -> str:
-    return text.encode("latin-1", "replace").decode("latin-1")
