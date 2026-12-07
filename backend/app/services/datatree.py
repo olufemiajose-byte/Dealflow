@@ -37,6 +37,13 @@ class PropertyDataUnavailableError(RuntimeError):
         self.next_step = next_step
 
 
+def _has_verified_identity(prop: dict[str, Any], payload: dict[str, Any]) -> bool:
+    return any(
+        prop.get(k) or payload.get(k)
+        for k in ("apn", "address", "owner_name", "legal_description")
+    )
+
+
 def property_source(prop: dict[str, Any]) -> dict[str, Any]:
     """Classify provenance of a stored property record."""
     payload = prop.get("datatree_payload") or {}
@@ -44,10 +51,19 @@ def property_source(prop: dict[str, Any]) -> dict[str, Any]:
         payload.get("source") == "live"
         or (payload.get("raw") is not None and payload.get("source") != "demo")
     ):
+        if _has_verified_identity(prop, payload):
+            return {
+                "data_source": "live",
+                "data_source_note": "Verified live DataTree property detail report.",
+                "data_next_step": None,
+            }
         return {
-            "data_source": "live",
-            "data_source_note": "Verified live DataTree property detail report.",
-            "data_next_step": None,
+            "data_source": "unverified",
+            "data_source_note": "Incomplete DataTree payload without verified parcel identifiers or ownership details.",
+            "data_next_step": (
+                "Refresh with a live DataTree lookup or verify parcel ownership, tax assessment, "
+                "and legal description against county assessor and title records."
+            ),
         }
     if isinstance(payload, dict) and payload:
         return {

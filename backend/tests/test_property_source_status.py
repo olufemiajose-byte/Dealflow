@@ -253,3 +253,18 @@ def test_map_hotspots_and_records_reflect_mode(monkeypatch):
     recs = properties_routes.map_records(user=_user())["records"]
     assert [r["data_source"] for r in recs] == ["demo", "live"]
     assert all("datatree_payload" not in r for r in recs)
+
+
+def test_incomplete_legacy_raw_payload_is_not_labeled_live():
+    incomplete_legacy = {
+        "id": "prop-legacy-empty",
+        "apn": None,
+        "address": None,
+        "owner_name": None,
+        "lat": 35.6,
+        "lng": -82.55,
+        "datatree_payload": {"raw": {"Reports": [{"Data": {}}]}},
+    }
+    source = datatree.property_source(incomplete_legacy)
+    assert source["data_source"] == "unverified"
+    assert source["data_next_step"]
