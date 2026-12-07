@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, downloadPdf } from "../api";
 import { useSession } from "../store";
+import { DealPropertyCard } from "../components/PropertyPanels";
 
 export default function DealDetail() {
   const { id } = useParams();
@@ -239,17 +240,7 @@ export default function DealDetail() {
           </div>
 
           {deal.property && (
-            <div className="card" style={{ marginBottom: 14 }}>
-              <h3 style={{ marginBottom: 10 }}>Property</h3>
-              <div style={{ fontSize: 13.5, display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
-                <span style={{ color: "var(--text-dim)" }}>APN</span><span>{deal.property.apn || "n/a"}</span>
-                <span style={{ color: "var(--text-dim)" }}>Acreage</span><span>{deal.property.acreage ?? "n/a"}</span>
-                <span style={{ color: "var(--text-dim)" }}>Owner</span><span>{deal.property.owner_name || "n/a"}</span>
-                <span style={{ color: "var(--text-dim)" }}>Assessed</span><span>{deal.property.assessed_value ? `$${Number(deal.property.assessed_value).toLocaleString()}` : "n/a"}</span>
-                <span style={{ color: "var(--text-dim)" }}>Flood zone</span><span>{deal.property.flood_zone || "n/a"}</span>
-                <span style={{ color: "var(--text-dim)" }}>Slope</span><span>{deal.property.slope_flag || "n/a"}</span>
-              </div>
-            </div>
+            <DealPropertyCard property={deal.property} />
           )}
 
           <div className="card">

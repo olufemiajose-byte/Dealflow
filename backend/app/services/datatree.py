@@ -22,6 +22,65 @@ log = logging.getLogger("dealflow.datatree")
 
 CACHE_DAYS = 30
 
+ENV_VERIFICATION_NEXT_STEP = (
+    "Verify FEMA flood panel, USFWS NWI wetlands overlay, USGS/county topography and slope, "
+    "and utility availability with county Environmental Health before closing."
+)
+
+
+class PropertyDataUnavailableError(RuntimeError):
+    """Raised in live mode when verified vendor property detail data is unavailable."""
+
+    def __init__(self, message: str, next_step: str) -> None:
+        super().__init__(message)
+        self.message = message
+        self.next_step = next_step
+
+
+def property_source(prop: dict[str, Any]) -> dict[str, Any]:
+    """Classify provenance of a stored property record."""
+    payload = prop.get("datatree_payload") or {}
+    if isinstance(payload, dict) and (
+        payload.get("source") == "live"
+        or (payload.get("raw") is not None and payload.get("source") != "demo")
+    ):
+        return {
+            "data_source": "live",
+            "data_source_note": "Verified live DataTree property detail report.",
+            "data_next_step": None,
+        }
+    if isinstance(payload, dict) and payload:
+        return {
+            "data_source": "demo",
+            "data_source_note": "Demo data. Ownership, valuation, and legal details are simulated.",
+            "data_next_step": (
+                "Enable live DataTree (DATATREE_MOCK=false with DATATREE_API_KEY) or verify "
+                "parcel ownership, tax assessment, and legal description against county assessor and title records."
+            ),
+        }
+    return {
+        "data_source": "unverified",
+        "data_source_note": "Manual or imported record without verified DataTree property detail.",
+        "data_next_step": (
+            "Run a live DataTree lookup or verify parcel ownership, tax assessment, "
+            "and legal description against county assessor and title records."
+        ),
+    }
+
+
+def enrich_property(prop: dict[str, Any], connector: "DataTreeConnector | None" = None) -> dict[str, Any]:
+    """Attach explicit property-detail and environmental provenance to a property dict."""
+    enriched = dict(prop)
+    payload = enriched.get("datatree_payload") or {}
+    if isinstance(payload, dict) and not enriched.get("legal_description"):
+        enriched["legal_description"] = payload.get("legal_description")
+    enriched.update(property_source(enriched))
+    env = (connector or DataTreeConnector()).environmental(enriched)
+    enriched["environmental_source"] = env["source"]
+    enriched["environmental_notes"] = env["notes"]
+    enriched["environmental_next_step"] = env.get("next_step")
+    return enriched
+
 _COUNTY_SEATS = {
     "buncombe": ("NC", 35.60, -82.55), "maricopa": ("AZ", 33.45, -112.07),
     "travis": ("TX", 30.27, -97.74), "polk": ("FL", 28.04, -81.95),
@@ -80,6 +139,7 @@ def _mock_parcel(apn: str, address: str | None, owner: str | None, county: str |
         "absentee_owner": out_of_state,
         "tax_delinquent": rng.random() < 0.12,
         "days_on_market_county_median": rng.randint(45, 260),
+        "source": "demo",
     }
 
 
@@ -108,15 +168,14 @@ def _mock_comps(prop: dict[str, Any]) -> list[dict[str, Any]]:
 
 class DataTreeConnector:
     """The live slot. Normalizes DataTree responses into the properties shape.
-    Every method degrades to fixtures when DATATREE_MOCK is set or the key is
-    absent."""
+    Fixtures are returned only when DATATREE_MOCK is explicitly enabled."""
 
     def __init__(self) -> None:
         self.s = get_settings()
 
     @property
     def mock(self) -> bool:
-        return self.s.datatree_mock or not self.s.datatree_api_key
+        return bool(self.s.datatree_mock)
 
     def _live_search(self, params: dict[str, Any]) -> dict[str, Any] | None:
         try:
@@ -135,21 +194,27 @@ class DataTreeConnector:
                 resp.raise_for_status()
                 return self._normalize_live(resp.json())
         except Exception:
-            log.exception("DataTree live search failed, falling back to fixtures")
+            log.exception("DataTree live search failed")
             return None
 
     @staticmethod
-    def _normalize_live(payload: dict[str, Any]) -> dict[str, Any]:
-        reports = payload.get("Reports") or [{}]
-        data = (reports[0].get("Data") or {}) if reports else {}
+    def _normalize_live(payload: dict[str, Any]) -> dict[str, Any] | None:
+        reports = payload.get("Reports") or []
+        data = (reports[0].get("Data") or {}) if reports and isinstance(reports[0], dict) else {}
         situs = data.get("SitusAddress") or {}
         owner = data.get("OwnerInformation") or {}
         sale = data.get("LastMarketSale") or {}
         tax = data.get("TaxInformation") or {}
         loc = data.get("Location") or {}
+        apn = data.get("APN") or data.get("ParcelNumber")
+        address = situs.get("StreetAddress")
+        owner_name = owner.get("OwnerNames")
+        legal = data.get("LegalDescription")
+        if not any([apn, address, owner_name, legal]):
+            return None
         return {
-            "apn": data.get("APN") or data.get("ParcelNumber"),
-            "address": situs.get("StreetAddress"),
+            "apn": apn,
+            "address": address,
             "city": situs.get("City"),
             "state": situs.get("State"),
             "zip": situs.get("Zip"),
@@ -157,23 +222,35 @@ class DataTreeConnector:
             "lat": loc.get("Latitude"),
             "lng": loc.get("Longitude"),
             "acreage": data.get("LotAcreage"),
-            "property_type": data.get("LandUse") or "vacant_land",
-            "owner_name": owner.get("OwnerNames"),
+            "property_type": data.get("LandUse"),
+            "owner_name": owner_name,
             "owner_mailing_address": owner.get("MailingAddress"),
             "assessed_value": tax.get("AssessedValue"),
             "last_sale_price": sale.get("SalePrice"),
             "last_sale_date": sale.get("SaleDate"),
-            "legal_description": data.get("LegalDescription"),
+            "legal_description": legal,
+            "source": "live",
             "raw": payload,
         }
 
     def search(self, params: dict[str, Any]) -> dict[str, Any]:
-        apn = params.get("apn") or f"{abs(hash((params.get('address'), params.get('owner'), params.get('county')))) % 10**8:08d}"
-        if not self.mock:
-            live = self._live_search(params)
-            if live:
-                return live
-        return _mock_parcel(apn, params.get("address"), params.get("owner"), params.get("county"), params.get("state"))
+        if self.mock:
+            apn = params.get("apn") or f"{abs(hash((params.get('address'), params.get('owner'), params.get('county')))) % 10**8:08d}"
+            return _mock_parcel(apn, params.get("address"), params.get("owner"), params.get("county"), params.get("state"))
+        if not self.s.datatree_api_key:
+            raise PropertyDataUnavailableError(
+                "Live property detail lookup is unavailable because DataTree is not configured.",
+                "Set DATATREE_API_KEY for live DataTree lookups, or enter verified county assessor and title records manually.",
+            )
+        live = self._live_search(params)
+        if not live:
+            raise PropertyDataUnavailableError(
+                "Live property detail is unavailable for this parcel from DataTree.",
+                "Verify the APN or address and retry, or confirm ownership, tax assessment, and legal description from county assessor and title records.",
+            )
+        if not live.get("apn") and params.get("apn"):
+            live["apn"] = params["apn"]
+        return live
 
     def comps(self, prop: dict[str, Any]) -> list[dict[str, Any]]:
         # Live comps endpoint wiring follows the same slot; fixtures until then.
@@ -181,32 +258,93 @@ class DataTreeConnector:
 
     def environmental(self, prop: dict[str, Any]) -> dict[str, Any]:
         payload = prop.get("datatree_payload") or {}
-        rng = _seed(str(prop.get("apn")), "env")
+        if not isinstance(payload, dict):
+            payload = {}
+        prop_source = property_source(prop)["data_source"]
+        stored_flood = prop.get("flood_zone") if prop.get("flood_zone") is not None else payload.get("flood_zone")
+        stored_wetlands = prop.get("wetlands") if prop.get("wetlands") is not None else payload.get("wetlands")
+        stored_slope = prop.get("slope_flag") if prop.get("slope_flag") is not None else payload.get("slope_flag")
+        stored_utilities = prop.get("utilities") or payload.get("utilities") or {}
+
+        if self.mock:
+            rng = _seed(str(prop.get("apn")), "env")
+            return {
+                "source": "demo",
+                "flood_zone": stored_flood or rng.choice(["X", "AE"]),
+                "wetlands": stored_wetlands if stored_wetlands is not None else False,
+                "slope_flag": stored_slope or "gentle",
+                "utilities": stored_utilities,
+                "notes": "Demo data. Flood zone, wetlands, slope, and utility flags are simulated and not verified against FEMA, NWI, or county records.",
+                "next_step": ENV_VERIFICATION_NEXT_STEP,
+            }
+
+        if prop_source == "demo":
+            return {
+                "source": "demo",
+                "flood_zone": stored_flood,
+                "wetlands": stored_wetlands,
+                "slope_flag": stored_slope,
+                "utilities": stored_utilities,
+                "notes": "Demo data on file. Flood zone, wetlands, slope, and utility flags are simulated and not verified for live use.",
+                "next_step": f"Refresh with a live DataTree lookup. {ENV_VERIFICATION_NEXT_STEP}",
+            }
+
+        if payload.get("environmental_source") == "live":
+            return {
+                "source": "live",
+                "flood_zone": stored_flood,
+                "wetlands": stored_wetlands,
+                "slope_flag": stored_slope,
+                "utilities": stored_utilities,
+                "notes": "Verified environmental overlay data on file. Confirm with county Environmental Health before closing.",
+                "next_step": None,
+            }
+
+        has_manual_fields = any(
+            v is not None for v in (stored_flood, stored_wetlands, stored_slope)
+        ) or bool(stored_utilities)
+        if has_manual_fields:
+            return {
+                "source": "unverified",
+                "flood_zone": stored_flood,
+                "wetlands": stored_wetlands,
+                "slope_flag": stored_slope,
+                "utilities": stored_utilities,
+                "notes": "Environmental fields on file are unverified manual entries. Live FEMA, NWI, slope, and utility feeds are not connected.",
+                "next_step": ENV_VERIFICATION_NEXT_STEP,
+            }
+
         return {
-            "flood_zone": prop.get("flood_zone") or payload.get("flood_zone") or rng.choice(["X", "AE"]),
-            "wetlands": prop.get("wetlands") if prop.get("wetlands") is not None else payload.get("wetlands", False),
-            "slope_flag": prop.get("slope_flag") or payload.get("slope_flag") or "gentle",
-            "utilities": prop.get("utilities") or payload.get("utilities") or {},
-            "notes": "Flood zone from FEMA panel data. Wetlands from NWI overlay. Verify with county Environmental Health before closing.",
+            "source": "unavailable",
+            "flood_zone": None,
+            "wetlands": None,
+            "slope_flag": None,
+            "utilities": {},
+            "notes": "Live environmental data is unavailable. DataTree property detail reports do not include verified FEMA flood, NWI wetlands, slope, or utility overlays.",
+            "next_step": ENV_VERIFICATION_NEXT_STEP,
         }
 
 
-def fetch_and_store(org_id: str, params: dict[str, Any]) -> dict[str, Any]:
+def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = False) -> dict[str, Any]:
     """Search, normalize into properties, cache the payload with fetched_at.
-    An existing row fresher than 30 days is returned as-is."""
+    An existing row fresher than 30 days is returned as-is unless force_refresh
+    is set or a demo row is encountered while running in live mode."""
     connector = DataTreeConnector()
-    if params.get("apn"):
+    if not force_refresh and params.get("apn"):
         existing = q1(
             "select * from properties where org_id = %s and apn = %s", (org_id, params["apn"]),
         )
         if existing and existing.get("datatree_fetched_at") and (
             existing["datatree_fetched_at"].date() > date.today() - timedelta(days=CACHE_DAYS)
         ):
-            return existing
+            if connector.mock or property_source(existing)["data_source"] == "live":
+                return existing
     data = connector.search(params)
-    existing = q1(
-        "select id from properties where org_id = %s and apn = %s", (org_id, data["apn"]),
-    )
+    existing = None
+    if data.get("apn"):
+        existing = q1(
+            "select id from properties where org_id = %s and apn = %s", (org_id, data["apn"]),
+        )
     fields = (
         data.get("address"), data.get("city"), data.get("state"), data.get("zip"),
         data.get("county"), data.get("lat"), data.get("lng"), data.get("acreage"),

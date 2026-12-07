@@ -9,6 +9,7 @@ from ..db import q, q1, execute, log_activity
 from ..schemas import DealIn, DealUpdate, StageMoveIn, STAGES
 from ..role_config import stage_checklist
 from ..services.automations import on_stage_entered
+from ..services.datatree import enrich_property
 
 router = APIRouter(prefix="/api/deals", tags=["deals"])
 
@@ -116,7 +117,8 @@ def get_deal(deal_id: str, user: CurrentUser = Depends(get_current_user)):
     deal["documents"] = q("select id, doc_type, title, generated, template_key, created_at from documents where deal_id = %s and org_id = %s order by created_at desc", (deal_id, user.org_id))
     deal["activities"] = q("select * from activities where deal_id = %s and org_id = %s order by created_at desc limit 100", (deal_id, user.org_id))
     if deal.get("property_id"):
-        deal["property"] = q1("select * from properties where id = %s and org_id = %s", (deal["property_id"], user.org_id))
+        prop = q1("select * from properties where id = %s and org_id = %s", (deal["property_id"], user.org_id))
+        deal["property"] = enrich_property(prop) if prop else None
     if deal.get("primary_contact_id"):
         deal["contact"] = q1("select * from contacts where id = %s and org_id = %s", (deal["primary_contact_id"], user.org_id))
     return deal

@@ -8,9 +8,16 @@ GET  /api/property/{id}/environmental flood and hazard flags
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from ..auth import CurrentUser, get_current_user
+from ..config import get_settings
 from ..db import q, q1, execute
 from ..schemas import PropertyIn, PropertySearchIn
-from ..services.datatree import DataTreeConnector, fetch_and_store
+from ..services.datatree import (
+    DataTreeConnector,
+    PropertyDataUnavailableError,
+    enrich_property,
+    fetch_and_store,
+    property_source,
+)
 
 router = APIRouter(prefix="/api", tags=["properties"])
 
@@ -40,8 +47,11 @@ def create_property(body: PropertyIn, user: CurrentUser = Depends(get_current_us
 def property_search(body: PropertySearchIn, user: CurrentUser = Depends(get_current_user)):
     if not (body.apn or body.address or body.owner):
         raise HTTPException(422, "Provide an APN, an address, or an owner name")
-    prop = fetch_and_store(user.org_id, body.model_dump())
-    return prop
+    try:
+        prop = fetch_and_store(user.org_id, body.model_dump())
+    except PropertyDataUnavailableError as exc:
+        raise HTTPException(503, f"{exc.message} {exc.next_step}")
+    return enrich_property(prop)
 
 
 @router.get("/property/{property_id}/detail")
@@ -49,13 +59,12 @@ def property_detail(property_id: str, user: CurrentUser = Depends(get_current_us
     prop = q1("select * from properties where id = %s and org_id = %s", (property_id, user.org_id))
     if not prop:
         raise HTTPException(404, "Property not found")
-    payload = prop.get("datatree_payload") or {}
-    prop["legal_description"] = payload.get("legal_description")
-    prop["deals"] = q(
+    enriched = enrich_property(prop)
+    enriched["deals"] = q(
         "select id, title, stage from deals where property_id = %s and org_id = %s",
         (property_id, user.org_id),
     )
-    return prop
+    return enriched
 
 
 @router.post("/property/{property_id}/refresh")
@@ -63,8 +72,25 @@ def property_refresh(property_id: str, user: CurrentUser = Depends(get_current_u
     prop = q1("select * from properties where id = %s and org_id = %s", (property_id, user.org_id))
     if not prop:
         raise HTTPException(404, "Property not found")
-    execute("update properties set datatree_fetched_at = null where id = %s", (property_id,))
-    return fetch_and_store(user.org_id, {"apn": prop.get("apn"), "address": prop.get("address"), "county": prop.get("county"), "state": prop.get("state")})
+    try:
+        updated = fetch_and_store(
+            user.org_id,
+            {
+                "apn": prop.get("apn"),
+                "address": prop.get("address"),
+                "county": prop.get("county"),
+                "state": prop.get("state"),
+            },
+            force_refresh=True,
+        )
+    except PropertyDataUnavailableError as exc:
+        raise HTTPException(503, f"{exc.message} {exc.next_step}")
+    enriched = enrich_property(updated)
+    enriched["deals"] = q(
+        "select id, title, stage from deals where property_id = %s and org_id = %s",
+        (property_id, user.org_id),
+    )
+    return enriched
 
 
 @router.get("/property/{property_id}/comps")
@@ -85,10 +111,17 @@ def property_environmental(property_id: str, user: CurrentUser = Depends(get_cur
 
 @router.get("/map/hotspots")
 def map_hotspots(user: CurrentUser = Depends(get_current_user)):
-    """Market hot spots for the map's heat layer. Deterministic activity
-    points derived from the connector's comp engine around the org's active
-    counties: where sold volume concentrates, the map runs hot. Live DataTree
-    sold-comp feeds replace the fixture generator with no shape change."""
+    """Market hot spots for the map's heat layer. In live mode, report
+    unavailable until a live sold-comparable feed is connected; in demo mode,
+    return deterministic simulated activity clusters labeled as demo data."""
+    if not get_settings().datatree_mock:
+        return {
+            "points": [],
+            "source": "unavailable",
+            "notes": "Live market hot spots are unavailable without a live sold-comp feed.",
+            "next_step": "Connect a verified county sold-comparable feed to populate live market activity density.",
+        }
+
     import hashlib
     import random
 
@@ -118,17 +151,23 @@ def map_hotspots(user: CurrentUser = Depends(get_current_user)):
                     "lng": round(cy + rng.gauss(0, 0.025), 6),
                     "weight": round(max(0.1, min(1.0, heat + rng.gauss(0, 0.15))), 2),
                 })
-    return {"points": points, "source": "fixture" }
+    return {
+        "points": points,
+        "source": "demo",
+        "notes": "Demo data. Market hot spot density is simulated.",
+        "next_step": "Connect a verified county sold-comparable feed to populate live market activity density.",
+    }
 
 
 @router.get("/map/records")
 def map_records(user: CurrentUser = Depends(get_current_user)):
     """Everything spatial for the map screen: properties with coordinates,
-    their deals and stages, owners, and comp markers."""
+    their deals and stages, owners, and source status."""
     props = q(
         """
         select p.id, p.apn, p.address, p.county, p.state, p.lat, p.lng, p.acreage,
                p.property_type, p.owner_name, p.assessed_value, p.flood_zone,
+               p.datatree_payload,
                d.id as deal_id, d.stage as deal_stage, d.title as deal_title
         from properties p
         left join deals d on d.property_id = p.id and d.status = 'active'
@@ -137,4 +176,10 @@ def map_records(user: CurrentUser = Depends(get_current_user)):
         """,
         (user.org_id,),
     )
-    return {"records": props}
+    records = []
+    for row in props:
+        item = dict(row)
+        item["data_source"] = property_source(item)["data_source"]
+        item.pop("datatree_payload", None)
+        records.append(item)
+    return {"records": records}
