@@ -1,0 +1,115 @@
+import json
+from uuid import uuid4
+
+import psycopg
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from backend.app.auth import issue_token
+from backend.app.config import get_settings
+from backend.app.routes import ai
+from backend.app.services import deal_review
+
+
+@pytest.fixture
+def review_accounts():
+    try:
+        db = psycopg.connect(get_settings().database_url, autocommit=True)
+    except psycopg.OperationalError:
+        pytest.skip("database not reachable")
+
+    orgs = []
+    accounts = []
+    try:
+        for name in ("Review Team", "Other Team"):
+            org_id, = db.execute(
+                "insert into organizations (name) values (%s) returning id", (name,)
+            ).fetchone()
+            orgs.append(org_id)
+            email = f"review-{uuid4()}@example.com"
+            user_id, = db.execute(
+                "insert into users (org_id, email, full_name) values (%s, %s, %s) returning id",
+                (org_id, email, name),
+            ).fetchone()
+            accounts.append((org_id, user_id, {"Authorization": f"Bearer {issue_token(user_id, email)}"}))
+
+        org_id, owner_id, _ = accounts[0]
+        deal_id, = db.execute(
+            """
+            insert into deals (org_id, title, owner_user_id, next_action, next_action_due)
+            values (%s, 'Riverside', %s, 'Confirm permit status', current_date - 2)
+            returning id
+            """,
+            (org_id, owner_id),
+        ).fetchone()
+        note_id, = db.execute(
+            "insert into notes (org_id, deal_id, body) values (%s, %s, 'Permit confirmation is pending.') returning id",
+            (org_id, deal_id),
+        ).fetchone()
+        yield accounts, str(deal_id), str(note_id), db
+    finally:
+        for org_id in orgs:
+            db.execute("delete from organizations where id = %s", (org_id,))
+        db.close()
+
+
+@pytest.fixture
+def client():
+    app = FastAPI()
+    app.include_router(ai.router)
+    with TestClient(app) as client:
+        yield client
+
+
+def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts, monkeypatch):
+    accounts, deal_id, note_id, db = review_accounts
+    org_id, user_id, headers = accounts[0]
+
+    def draft(org, user, *, system, messages, max_tokens):
+        assert (org, user) == (str(org_id), str(user_id))
+        assert "evidence" in system
+        assert max_tokens == 800
+        context = json.loads(messages[0]["content"])
+        assert context["Deal record"]["title"] == "Riverside"
+        assert context["Note 1"]["excerpt"] == "Permit confirmation is pending."
+        assert context["Review criteria"] == "Confirm the permit before committee review."
+        return {"text": "Hold for permit confirmation. [Note 1]"}
+
+    monkeypatch.setattr(deal_review, "complete", draft)
+    path = "/api/ai/skills/deal-review"
+    body = {"deal_id": deal_id, "criteria": " Confirm the permit before committee review. "}
+    assert client.post(path, json=body).status_code == 401
+    assert client.post(path, headers=accounts[1][2], json=body).status_code == 404
+    response = client.post(path, headers=headers, json=body)
+    assert response.status_code == 200
+    review = response.json()
+    assert review["mode"] == "ai"
+    assert {"label": "Note 1", "target": f"deal-note-{note_id}"} in review["sources"]
+    assert db.execute("select id from documents where deal_id = %s", (deal_id,)).fetchone() is None
+
+    saved = client.post(
+        "/api/ai/execute",
+        headers=headers,
+        json={"action": {"type": "save_draft", "payload": {
+            "deal_id": deal_id, "title": "Riverside review", "doc_type": "deal_review", "body": review["brief"],
+        }}},
+    )
+    assert saved.status_code == 200
+    assert db.execute("select body from documents where deal_id = %s", (deal_id,)).fetchone() == (review["brief"],)
+
+
+def test_unavailable_model_returns_a_labeled_record_summary(client, review_accounts, monkeypatch):
+    accounts, deal_id, _, _ = review_accounts
+    monkeypatch.setattr(deal_review, "complete", lambda *args, **kwargs: {"text": ""})
+    response = client.post(
+        "/api/ai/skills/deal-review",
+        headers=accounts[0][2],
+        json={"deal_id": deal_id},
+    )
+    assert response.status_code == 200
+    review = response.json()
+    assert review["mode"] == "record_summary"
+    assert "Confirm permit status" in review["brief"]
+    assert "was due" in review["brief"]
+    assert "decision criteria" in review["brief"]

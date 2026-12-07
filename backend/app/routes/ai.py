@@ -1,4 +1,6 @@
 """The AI COO: chat, confirmed writes, underwriting, county research, usage."""
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -7,6 +9,7 @@ from ..db import q, q1
 from ..schemas import ChatIn, ExecuteActionIn, UnderwriteIn
 from ..services.actions import execute_action
 from ..services.coo import chat as coo_chat
+from ..services.deal_review import review_deal
 from ..services.land_engine import county_research
 from ..services.underwriter import underwrite_deal
 
@@ -35,6 +38,16 @@ def coach(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
 def execute(body: ExecuteActionIn, user: CurrentUser = Depends(get_current_user)):
     """Commit a write the user confirmed in the UI."""
     return execute_action(user, body.action)
+
+
+class DealReviewIn(BaseModel):
+    deal_id: UUID
+    criteria: str = Field(default="", max_length=4000)
+
+
+@router.post("/skills/deal-review")
+def deal_review(body: DealReviewIn, user: CurrentUser = Depends(get_current_user)):
+    return review_deal(user, str(body.deal_id), body.criteria)
 
 
 @router.post("/underwrite")

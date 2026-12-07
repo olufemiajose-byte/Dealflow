@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { api, downloadPdf } from "../api";
+import DealReview from "../components/DealReview";
 import { useSession } from "../store";
 
 export default function DealDetail() {
@@ -63,7 +64,7 @@ export default function DealDetail() {
 
   return (
     <div>
-      <div className="page-head">
+      <div className="page-head" id="deal-record">
         <div>
           <button className="ghost small" onClick={() => nav(-1)}>Back</button>
           <h1 style={{ marginTop: 6 }}>{deal.title}</h1>
@@ -133,6 +134,8 @@ export default function DealDetail() {
         )}
       </div>
 
+      <DealReview key={deal.id} dealId={deal.id} dealTitle={deal.title} onSaved={load} />
+
       <div className="grid grid-2">
         <div>
           <div className="card" style={{ marginBottom: 14 }}>
@@ -194,7 +197,7 @@ export default function DealDetail() {
           <div className="card">
             <h3 style={{ marginBottom: 10 }}>Notes</h3>
             {(deal.notes || []).map((n: any) => (
-              <div key={n.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 13.5 }}>
+              <div key={n.id} id={`deal-note-${n.id}`} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 13.5 }}>
                 <div>{n.body}</div>
                 <div style={{ color: "var(--text-faint)", fontSize: 11.5, marginTop: 3 }}>{new Date(n.created_at).toLocaleString()}</div>
               </div>
