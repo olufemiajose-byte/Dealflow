@@ -211,12 +211,17 @@ def _format_money(val: Any) -> str:
 
 
 def _find_referenced_deal(deals: list[dict[str, Any]], messages: list[dict[str, str]]) -> dict[str, Any] | None:
-    """Match a deal mentioned in the latest user turn or prior assistant answer."""
+    """Match a deal mentioned in the latest user turn or prior assistant answer (longest title first)."""
     if not deals or not messages:
         return None
+    ordered = sorted(
+        deals,
+        key=lambda d: len((d.get("title") or "").strip()),
+        reverse=True,
+    )
     for msg in reversed(messages):
         haystack = msg.get("content", "").lower()
-        for deal in deals:
+        for deal in ordered:
             title = (deal.get("title") or "").strip().lower()
             deal_id = str(deal.get("id") or "").lower()
             if (title and title in haystack) or (deal_id and deal_id in haystack):
@@ -232,8 +237,8 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
                d.next_action_due, u.full_name as owner
         from deals d left join users u on u.id = d.owner_user_id
         where d.org_id = %s and d.status = 'active'
+          and d.stage not in ('closed_won', 'closed_lost', 'filtered_out')
         order by d.next_action_due asc nulls first, d.value desc nulls last, d.updated_at desc
-        limit 40
         """,
         (org_id,),
     ) or []
@@ -244,34 +249,10 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     open_deals = [d for d in deals if d.get("stage") not in ("closed_won", "closed_lost", "filtered_out")]
     stalled = [d for d in open_deals if _is_stalled(d, today)]
     prompt = (last_user or "").lower()
-    referenced = _find_referenced_deal(open_deals, messages or [])
+    direct_ref = _find_referenced_deal(open_deals, [{"role": "user", "content": last_user or ""}])
+    asks_for_top = any(k in prompt for k in ("highest-priority", "highest priority", "top deal", "most urgent"))
+    referenced = direct_ref or (None if asks_for_top else _find_referenced_deal(open_deals, messages or []))
     header = "Grounded data mode (Anthropic API key not configured)."
-
-    if any(k in prompt for k in ("stalled", "blocked", "overdue", "heartbeat", "defect", "missing next action")):
-        if not stalled:
-            return {
-                "message": (
-                    f"{header} No active deals are currently stalled or missing a dated next action. "
-                    f"Active deals tracked: {len(open_deals)}. Open tasks due today or earlier: {due['n']}."
-                ),
-                "proposed_actions": [],
-            }
-        lines = [f"{header} Stalled decisions requiring an operator call ({len(stalled)} of {len(open_deals)} active deals):"]
-        for d in stalled[:5]:
-            lines.append(
-                f"- {d['title']} ({d['stage']}, {_format_money(d.get('value'))}, owner {d.get('owner') or 'unassigned'}): "
-                f"{_stall_reason(d, today)}."
-            )
-        proposed = []
-        for d in stalled[:2]:
-            action_text = f"Review {d['stage']} blocker and confirm owner next step for {d['title']}"
-            proposed.append({
-                "type": "set_next_action",
-                "label": _action_label("set_next_action", {"next_action": action_text}),
-                "payload": {"deal_id": d["id"], "next_action": action_text, "due_in_days": 1},
-            })
-        lines.append("Confirm a proposed next action below to write and log it immediately.")
-        return {"message": "\n".join(lines), "proposed_actions": proposed}
 
     if any(k in prompt for k in ("decision brief", "brief", "memo", "executive summary")):
         if not open_deals:
@@ -308,6 +289,32 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
                 }
             ],
         }
+
+    if any(k in prompt for k in ("stalled", "blocked", "overdue", "heartbeat", "defect", "missing next action")):
+        if not stalled:
+            return {
+                "message": (
+                    f"{header} No active deals are currently stalled or missing a dated next action. "
+                    f"Active deals tracked: {len(open_deals)}. Open tasks due today or earlier: {due['n']}."
+                ),
+                "proposed_actions": [],
+            }
+        lines = [f"{header} Stalled decisions requiring an operator call ({len(stalled)} of {len(open_deals)} active deals):"]
+        for d in stalled[:5]:
+            lines.append(
+                f"- {d['title']} ({d['stage']}, {_format_money(d.get('value'))}, owner {d.get('owner') or 'unassigned'}): "
+                f"{_stall_reason(d, today)}."
+            )
+        proposed = []
+        for d in stalled[:2]:
+            action_text = f"Review {d['stage']} blocker and confirm owner next step for {d['title']}"
+            proposed.append({
+                "type": "set_next_action",
+                "label": _action_label("set_next_action", {"next_action": action_text}),
+                "payload": {"deal_id": d["id"], "next_action": action_text, "due_in_days": 1},
+            })
+        lines.append("Confirm a proposed next action below to write and log it immediately.")
+        return {"message": "\n".join(lines), "proposed_actions": proposed}
 
     if any(k in prompt for k in ("next step", "next action", "propose", "move forward", "unblock", "what should")):
         if not open_deals:

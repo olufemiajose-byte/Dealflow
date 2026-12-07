@@ -203,3 +203,114 @@ def test_ai_execute_endpoint_commits_and_logs_action():
     assert len(logged) == 1
     assert logged[0][1] == "ai_action"
     assert "Confirm title clearance deadline" in logged[0][2]
+
+
+def test_decision_brief_starter_prompt_drafts_brief_even_when_mentioning_stalled():
+    deals = [
+        {
+            "id": "deal-1",
+            "title": "Cedar Ridge",
+            "stage": "due_diligence",
+            "score": 80,
+            "probability": 0.6,
+            "value": 1000000,
+            "next_action": None,
+            "next_action_due": None,
+            "owner": "Managing Partner",
+        }
+    ]
+    starter_prompt = (
+        "Draft a decision brief grounded in my current pipeline data covering "
+        "active exposure, stalled decisions, and recommended actions."
+    )
+    with (
+        patch.object(coo, "ai_available", return_value=False),
+        patch.object(coo, "q", return_value=deals),
+        patch.object(coo, "q1", side_effect=[{"role_key": "land_investor"}, {"n": 0}]),
+    ):
+        res = coo.chat("org-1", "user-1", [{"role": "user", "content": starter_prompt}])
+
+    assert "Decision Brief: Cedar Ridge" in res["message"]
+    assert res["proposed_actions"][0]["type"] == "save_draft"
+
+
+def test_overlapping_deal_names_prefer_longest_match():
+    deals = [
+        {
+            "id": "deal-short",
+            "title": "Cedar Ridge",
+            "stage": "offer",
+            "score": 70,
+            "probability": 0.5,
+            "value": 900000,
+            "next_action": None,
+            "next_action_due": None,
+            "owner": "Managing Partner",
+        },
+        {
+            "id": "deal-long",
+            "title": "Cedar Ridge Phase II",
+            "stage": "negotiation",
+            "score": 85,
+            "probability": 0.7,
+            "value": 2400000,
+            "next_action": None,
+            "next_action_due": None,
+            "owner": "Managing Partner",
+        },
+    ]
+    with (
+        patch.object(coo, "ai_available", return_value=False),
+        patch.object(coo, "q", return_value=deals),
+        patch.object(coo, "q1", side_effect=[{"role_key": "land_investor"}, {"n": 0}]),
+    ):
+        res = coo.chat("org-1", "user-1", [{"role": "user", "content": "Draft a decision brief for Cedar Ridge Phase II."}])
+
+    assert "Decision Brief: Cedar Ridge Phase II" in res["message"]
+    assert res["proposed_actions"][0]["payload"]["deal_id"] == "deal-long"
+
+
+def test_next_step_starter_targets_highest_priority_over_previous_deal():
+    today = date.today()
+    deals = [
+        {
+            "id": "deal-stalled",
+            "title": "Harbor Industrial",
+            "stage": "closing",
+            "score": 92,
+            "probability": 0.85,
+            "value": 5200000,
+            "next_action": None,
+            "next_action_due": None,
+            "owner": "Managing Partner",
+        },
+        {
+            "id": "deal-healthy",
+            "title": "Oakridge Industrial",
+            "stage": "offer",
+            "score": 75,
+            "probability": 0.5,
+            "value": 1800000,
+            "next_action": "Follow up Friday",
+            "next_action_due": today + timedelta(days=4),
+            "owner": "Managing Partner",
+        },
+    ]
+    conversation = [
+        {"role": "user", "content": "Tell me about Oakridge Industrial."},
+        {"role": "assistant", "content": "Oakridge Industrial is in offer stage."},
+        {
+            "role": "user",
+            "content": "Review my highest-priority active deal from current pipeline data and propose the next step to move it forward.",
+        },
+    ]
+    with (
+        patch.object(coo, "ai_available", return_value=False),
+        patch.object(coo, "q", return_value=deals),
+        patch.object(coo, "q1", side_effect=[{"role_key": "land_investor"}, {"n": 0}]),
+    ):
+        res = coo.chat("org-1", "user-1", conversation)
+
+    assert "Harbor Industrial" in res["message"]
+    assert res["proposed_actions"][0]["payload"]["deal_id"] == "deal-stalled"
+
