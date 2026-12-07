@@ -37,8 +37,8 @@ def review_accounts():
         org_id, owner_id, _ = accounts[0]
         deal_id, = db.execute(
             """
-            insert into deals (org_id, title, owner_user_id, next_action, next_action_due)
-            values (%s, 'Riverside', %s, 'Confirm permit status', current_date - 2)
+            insert into deals (org_id, title, owner_user_id, next_action, next_action_due, value, score, probability)
+            values (%s, 'Riverside', %s, 'Confirm permit status', current_date - 2, 4200000, 74, 0.62)
             returning id
             """,
             (org_id, owner_id),
@@ -72,6 +72,9 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
         assert max_tokens == 800
         context = json.loads(messages[0]["content"])
         assert context["Deal record"]["title"] == "Riverside"
+        assert context["Deal record"]["value"] == "4200000"
+        assert context["Deal record"]["score"] == 74
+        assert context["Deal record"]["probability"] == "0.62"
         assert context["Note 1"]["excerpt"] == "Permit confirmation is pending."
         assert context["Review criteria"] == "Confirm the permit before committee review."
         return {"text": "Hold for permit confirmation. [Note 1]"}

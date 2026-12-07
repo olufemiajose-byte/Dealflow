@@ -16,14 +16,16 @@ plain text with four sections: Decision, Evidence, Gaps, Next step. Cite [Deal r
 [Note 1], etc., and [Review criteria] when relying on those inputs. Name the owner and
 recorded due date when available. If evidence or criteria are missing, explain what
 would resolve the gap. Make it explicit when the deal record doesn't support a firm
-conclusion. Do not assume a currency, supply outside data, invent a date, or claim
-you changed anything."""
+conclusion. The probability is recorded as a fraction from 0 to 1. The deal value
+has no currency field, so a currency-specific comparison needs additional evidence.
+Do not supply outside data, invent a date, or claim you changed anything."""
 
 
 def review_deal(user: CurrentUser, deal_id: str, criteria: str) -> dict:
     deal = q1(
         """
-        select d.title, d.stage, d.status, d.next_action, d.next_action_due,
+        select d.title, d.stage, d.status, d.value, d.score, d.probability,
+               d.next_action, d.next_action_due,
                u.full_name as owner
         from deals d
         left join users u on u.id = d.owner_user_id and u.org_id = d.org_id
@@ -47,7 +49,12 @@ def review_deal(user: CurrentUser, deal_id: str, criteria: str) -> dict:
     criteria = criteria.strip()
     evidence = {"Deal record": deal}
     sources = [{"label": "Deal record", "target": "deal-record"}]
-    source_records = [f"[Deal record] {deal['title']} ({deal_id})"]
+    recorded_value = deal["value"] if deal["value"] is not None else "unrecorded"
+    source_records = [
+        f"[Deal record] {deal['title']} ({deal_id})\n"
+        f"Stage: {deal['stage']}. Value as recorded: {recorded_value}. "
+        f"Score: {deal['score']}. Probability (0–1): {deal['probability']}."
+    ]
     for index, note in enumerate(notes, start=1):
         label = f"Note {index}"
         evidence[label] = {"excerpt": note["body"], "created_at": note["created_at"]}
