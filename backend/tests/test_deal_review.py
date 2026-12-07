@@ -86,17 +86,19 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
     review = response.json()
     assert review["mode"] == "ai"
     assert {"label": "Note 1", "target": f"deal-note-{note_id}"} in review["sources"]
+    assert f"(note {note_id})\nPermit confirmation is pending." in review["document_body"]
+    assert "[Review criteria]\nConfirm the permit before committee review." in review["document_body"]
     assert db.execute("select id from documents where deal_id = %s", (deal_id,)).fetchone() is None
 
     saved = client.post(
         "/api/ai/execute",
         headers=headers,
         json={"action": {"type": "save_draft", "payload": {
-            "deal_id": deal_id, "title": "Riverside review", "doc_type": "deal_review", "body": review["brief"],
+            "deal_id": deal_id, "title": "Riverside review", "doc_type": "deal_review", "body": review["document_body"],
         }}},
     )
     assert saved.status_code == 200
-    assert db.execute("select body from documents where deal_id = %s", (deal_id,)).fetchone() == (review["brief"],)
+    assert db.execute("select body from documents where deal_id = %s", (deal_id,)).fetchone() == (review["document_body"],)
 
 
 def test_unavailable_model_returns_a_labeled_record_summary(client, review_accounts, monkeypatch):

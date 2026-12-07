@@ -47,13 +47,16 @@ def review_deal(user: CurrentUser, deal_id: str, criteria: str) -> dict:
     criteria = criteria.strip()
     evidence = {"Deal record": deal}
     sources = [{"label": "Deal record", "target": "deal-record"}]
+    source_records = [f"[Deal record] {deal['title']} ({deal_id})"]
     for index, note in enumerate(notes, start=1):
         label = f"Note {index}"
         evidence[label] = {"excerpt": note["body"], "created_at": note["created_at"]}
         sources.append({"label": label, "target": f"deal-note-{note['id']}"})
+        source_records.append(f"[{label}] {note['created_at']} (note {note['id']})\n{note['body']}")
     if criteria:
         evidence["Review criteria"] = criteria
         sources.append({"label": "Review criteria", "target": "deal-review-criteria"})
+        source_records.append(f"[Review criteria]\n{criteria}")
 
     result = complete(
         user.org_id,
@@ -63,8 +66,10 @@ def review_deal(user: CurrentUser, deal_id: str, criteria: str) -> dict:
         max_tokens=800,
     )
     draft = result["text"]
+    brief = draft or _record_summary(deal, notes, criteria)
     return {
-        "brief": draft or _record_summary(deal, notes, criteria),
+        "brief": brief,
+        "document_body": "\n\n".join([brief, "## Source records", *source_records]),
         "sources": sources,
         "mode": "ai" if draft else "record_summary",
     }

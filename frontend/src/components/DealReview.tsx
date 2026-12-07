@@ -4,6 +4,7 @@ import { useSession } from "../store";
 
 interface ReviewResult {
   brief: string;
+  document_body: string;
   sources: { label: string; target: string }[];
   mode: "ai" | "record_summary";
 }
@@ -39,9 +40,6 @@ export default function DealReview({ dealId, dealTitle, onSaved }: DealReviewPro
     if (!review || saving || saved) return;
     setSaving(true);
     try {
-      const body = criteria.trim()
-        ? `${review.brief}\n\nReview criteria supplied\n${criteria.trim()}`
-        : review.brief;
       await api.post("/api/ai/execute", {
         action: {
           type: "save_draft",
@@ -49,7 +47,7 @@ export default function DealReview({ dealId, dealTitle, onSaved }: DealReviewPro
             deal_id: dealId,
             title: `Deal review: ${dealTitle}`.slice(0, 200),
             doc_type: "deal_review",
-            body,
+            body: review.document_body,
           },
         },
       });
