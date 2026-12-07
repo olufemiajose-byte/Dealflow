@@ -120,3 +120,32 @@ test("App routes '/' to AgentWorkspace and keeps '/dashboard' discoverable", () 
   assert.match(layoutSrc, /COO Workspace/);
   assert.match(layoutSrc, /to="\/dashboard"/);
 });
+
+test("cached chat histories persist across workspace unmount/remount per user/org scope", async () => {
+  const { getCachedChatHistories, setCachedChatHistories } = await loadTsModule(
+    "src/components/chatHelpers.ts",
+    "chat-cache",
+  );
+
+  const initial = getCachedChatHistories("user-1:org-1");
+  const updated = {
+    ...initial,
+    coo: [
+      ...initial.coo,
+      { role: "user", content: "Identify stalled decisions." },
+      {
+        role: "assistant",
+        content: "Cedar Ridge 42ac is stalled.",
+        actions: [{ type: "set_next_action", label: "Set next action", payload: { deal_id: "deal-1" } }],
+      },
+    ],
+  };
+  setCachedChatHistories("user-1:org-1", updated);
+
+  const restored = getCachedChatHistories("user-1:org-1");
+  assert.equal(restored.coo.length, 3);
+  assert.equal(restored.coo[2].actions?.length, 1);
+
+  const otherScope = getCachedChatHistories("user-2:org-2");
+  assert.equal(otherScope.coo.length, 1);
+});

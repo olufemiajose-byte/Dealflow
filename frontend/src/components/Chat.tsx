@@ -6,10 +6,13 @@ import { api } from "../api";
 import { useSession } from "../store";
 import {
   buildChatHistory,
-  CHAT_INTROS,
   ChatAction,
+  ChatHistories,
   ChatMessage,
+  ChatMode,
+  getCachedChatHistories,
   OperatorStarter,
+  setCachedChatHistories,
 } from "./chatHelpers";
 
 interface ChatProps {
@@ -28,18 +31,26 @@ export default function Chat({
   const session = useSession();
   const toast = session?.toast || (() => {});
   const flags = session?.flags || {};
-  const [mode, setMode] = useState<"coo" | "coach">("coo");
-  const [histories, setHistories] = useState<Record<"coo" | "coach", ChatMessage[]>>({
-    coo: [{ role: "assistant", content: CHAT_INTROS.coo, isIntro: true }],
-    coach: [{ role: "assistant", content: CHAT_INTROS.coach, isIntro: true }],
-  });
+  const scopeKey = `${session?.user?.id || "anon"}:${session?.org?.id || "anon"}`;
+  const [mode, setMode] = useState<ChatMode>("coo");
+  const [histories, setHistories] = useState<ChatHistories>(() =>
+    getCachedChatHistories(scopeKey),
+  );
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const bottom = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    setHistories(getCachedChatHistories(scopeKey));
+  }, [scopeKey]);
+
   const msgs = histories[mode];
-  const setMsgs = (targetMode: "coo" | "coach", fn: (cur: ChatMessage[]) => ChatMessage[]) =>
-    setHistories((h) => ({ ...h, [targetMode]: fn(h[targetMode]) }));
+  const setMsgs = (targetMode: ChatMode, fn: (cur: ChatMessage[]) => ChatMessage[]) =>
+    setHistories((h) => {
+      const updated: ChatHistories = { ...h, [targetMode]: fn(h[targetMode]) };
+      setCachedChatHistories(scopeKey, updated);
+      return updated;
+    });
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });

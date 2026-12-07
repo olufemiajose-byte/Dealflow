@@ -47,6 +47,36 @@ export const OPERATOR_STARTERS: OperatorStarter[] = [
   },
 ];
 
+export type ChatMode = "coo" | "coach";
+export type ChatHistories = Record<ChatMode, ChatMessage[]>;
+
+export function createInitialChatHistories(): ChatHistories {
+  return {
+    coo: [{ role: "assistant", content: CHAT_INTROS.coo, isIntro: true }],
+    coach: [{ role: "assistant", content: CHAT_INTROS.coach, isIntro: true }],
+  };
+}
+
+const sessionChatCache = new Map<string, ChatHistories>();
+
+export function getCachedChatHistories(scopeKey: string): ChatHistories {
+  const cached = sessionChatCache.get(scopeKey);
+  if (!cached) {
+    return createInitialChatHistories();
+  }
+  return {
+    coo: [...cached.coo],
+    coach: [...cached.coach],
+  };
+}
+
+export function setCachedChatHistories(scopeKey: string, histories: ChatHistories): void {
+  sessionChatCache.set(scopeKey, {
+    coo: [...histories.coo],
+    coach: [...histories.coach],
+  });
+}
+
 /**
  * Build the API message payload while preserving every prior assistant answer.
  * Drops static intro greetings, transport error bubbles, and any leading
