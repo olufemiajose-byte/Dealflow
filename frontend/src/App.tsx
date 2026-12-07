@@ -4,6 +4,7 @@ import Layout from "./components/Layout";
 import Landing from "./pages/Landing";
 import Onboarding from "./pages/Onboarding";
 import Reveal from "./pages/Reveal";
+import AgentWorkspace from "./pages/AgentWorkspace";
 import Dashboard from "./pages/Dashboard";
 import Pipeline from "./pages/Pipeline";
 import DealDetail from "./pages/DealDetail";
@@ -42,7 +43,8 @@ export default function App() {
     <Routes>
       <Route path="/reveal" element={<Reveal />} />
       <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/" element={<AgentWorkspace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/pipeline" element={<Pipeline />} />
         <Route path="/deals/:id" element={<DealDetail />} />
         <Route path="/contacts" element={<Contacts />} />
