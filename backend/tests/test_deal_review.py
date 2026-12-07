@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.auth import issue_token
 from backend.app.config import get_settings
-from backend.app.routes import ai
+from backend.app.routes import ai, documents
 from backend.app.services import deal_review
 
 
@@ -58,6 +58,7 @@ def review_accounts():
 def client():
     app = FastAPI()
     app.include_router(ai.router)
+    app.include_router(documents.router)
     with TestClient(app) as client:
         yield client
 
@@ -97,11 +98,16 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
         "/api/ai/execute",
         headers=headers,
         json={"action": {"type": "save_draft", "payload": {
-            "deal_id": deal_id, "title": "Riverside review", "doc_type": "deal_review", "body": review["document_body"],
+            "deal_id": deal_id, "title": "Riverside – South review", "doc_type": "deal_review", "body": review["document_body"],
         }}},
     )
     assert saved.status_code == 200
     assert db.execute("select body from documents where deal_id = %s", (deal_id,)).fetchone() == (review["document_body"],)
+    document_id = saved.json()["document"]["id"]
+    pdf = client.get(f"/api/documents/{document_id}/pdf", headers=headers)
+    assert pdf.status_code == 200
+    assert pdf.content.startswith(b"%PDF")
+    assert "filename*=UTF-8''Riverside%20%E2%80%93%20South%20review.pdf" in pdf.headers["Content-Disposition"]
 
 
 def test_unavailable_model_returns_a_labeled_record_summary(client, review_accounts, monkeypatch):
