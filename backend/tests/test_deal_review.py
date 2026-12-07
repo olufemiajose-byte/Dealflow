@@ -89,6 +89,9 @@ def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts,
     assert response.status_code == 200
     review = response.json()
     assert review["mode"] == "ai"
+    due, = db.execute("select next_action_due from deals where id = %s", (deal_id,)).fetchone()
+    assert "Status: active." in review["document_body"]
+    assert f"Owner: Review Team\nNext action: Confirm permit status\nNext action due: {due}" in review["document_body"]
     assert {"label": "Note 1", "target": f"deal-note-{note_id}"} in review["sources"]
     assert f"(note {note_id})\nPermit confirmation is pending." in review["document_body"]
     assert "[Review criteria]\nConfirm the permit before committee review." in review["document_body"]

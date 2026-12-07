@@ -52,8 +52,11 @@ def review_deal(user: CurrentUser, deal_id: str, criteria: str) -> dict:
     recorded_value = deal["value"] if deal["value"] is not None else "unrecorded"
     source_records = [
         f"[Deal record] {deal['title']} ({deal_id})\n"
-        f"Stage: {deal['stage']}. Value as recorded: {recorded_value}. "
-        f"Score: {deal['score']}. Probability (0–1): {deal['probability']}."
+        f"Stage: {deal['stage']}. Status: {deal['status']}. Value as recorded: {recorded_value}. "
+        f"Score: {deal['score']}. Probability (0–1): {deal['probability']}.\n"
+        f"Owner: {deal['owner'] or 'unrecorded'}\n"
+        f"Next action: {deal['next_action'] or 'unrecorded'}\n"
+        f"Next action due: {deal['next_action_due'] or 'unrecorded'}"
     ]
     for index, note in enumerate(notes, start=1):
         label = f"Note {index}"
