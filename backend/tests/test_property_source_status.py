@@ -334,3 +334,28 @@ def test_partial_live_report_preserves_saved_non_demo_fields(monkeypatch):
     assert captured["params"][5] == 30.27
     assert captured["params"][6] == -97.74
     assert captured["params"][17] == "Updated Owner LLC"
+
+
+def test_property_refresh_uses_updated_property_id_for_deals(monkeypatch):
+    monkeypatch.setattr(datatree, "get_settings", lambda: _live_settings(api_key="configured"))
+    original = {"id": "prop-addr-only", "apn": None, "address": "100 Main St", "county": "Travis", "state": "TX"}
+    matched_by_apn = {
+        "id": "prop-matched-apn",
+        "apn": "55-66-77",
+        "address": "100 Main St",
+        "county": "Travis",
+        "state": "TX",
+        "datatree_payload": {"source": "live", "raw": {}},
+    }
+    monkeypatch.setattr(properties_routes, "q1", lambda *args, **kwargs: original)
+    monkeypatch.setattr(properties_routes, "fetch_and_store", lambda *args, **kwargs: matched_by_apn)
+    queried_deal_ids = []
+
+    def fake_q(sql, params):
+        queried_deal_ids.append(params[0])
+        return [{"id": "deal-for-matched", "title": "Matched Deal", "stage": "analysis"}]
+
+    monkeypatch.setattr(properties_routes, "q", fake_q)
+    refreshed = properties_routes.property_refresh("prop-addr-only", user=_user())
+    assert refreshed["id"] == "prop-matched-apn"
+    assert queried_deal_ids == ["prop-matched-apn"]

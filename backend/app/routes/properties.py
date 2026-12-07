@@ -86,9 +86,10 @@ def property_refresh(property_id: str, user: CurrentUser = Depends(get_current_u
     except PropertyDataUnavailableError as exc:
         raise HTTPException(503, f"{exc.message} {exc.next_step}")
     enriched = enrich_property(updated)
+    target_id = updated.get("id") or property_id
     enriched["deals"] = q(
         "select id, title, stage from deals where property_id = %s and org_id = %s",
-        (property_id, user.org_id),
+        (target_id, user.org_id),
     )
     return enriched
 

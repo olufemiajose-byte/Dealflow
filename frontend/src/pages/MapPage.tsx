@@ -232,7 +232,7 @@ export default function MapPage() {
       const updated = await api.post(`/api/property/${selected.id}/refresh`);
       setSelected(updated);
       load();
-      api.get(`/api/property/${selected.id}/environmental`).then(setEnv).catch(() => {});
+      api.get(`/api/property/${updated.id}/environmental`).then(setEnv).catch(() => {});
       toast(
         updated.data_source === "live"
           ? "Property refreshed from live DataTree."
