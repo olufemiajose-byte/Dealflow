@@ -72,7 +72,8 @@ def property_comps(property_id: str, user: CurrentUser = Depends(get_current_use
     prop = q1("select * from properties where id = %s and org_id = %s", (property_id, user.org_id))
     if not prop:
         raise HTTPException(404, "Property not found")
-    return {"property_id": property_id, "comps": DataTreeConnector().comps(prop)}
+    comps = DataTreeConnector().comps(prop)
+    return {"property_id": property_id, "comps": comps, "source": "demo" if comps else "unavailable"}
 
 
 @router.get("/property/{property_id}/environmental")

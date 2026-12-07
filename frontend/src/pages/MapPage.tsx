@@ -72,7 +72,8 @@ export default function MapPage() {
   const [hotspots, setHotspots] = useState<any[]>([]);
   const [selected, setSelected] = useState<any>(null);
   const [tab, setTab] = useState<"overview" | "comps" | "environmental">("overview");
-  const [comps, setComps] = useState<any[]>([]);
+  const [compResult, setCompResult] = useState<{ comps: any[]; source: string } | null>(null);
+  const selectionRequest = useRef(0);
   const [env, setEnv] = useState<any>(null);
   const [basemap, setBasemap] = useState("satellite");
   const [showHeat, setShowHeat] = useState(true);
@@ -193,14 +194,22 @@ export default function MapPage() {
   }, [records, dealsOnly, minSize]);
 
   async function select(r: any) {
+    const request = ++selectionRequest.current;
     setTab("overview");
-    setComps([]);
+    setCompResult(null);
     setEnv(null);
     const detail = await api.get(`/api/property/${r.id}/detail`).catch(() => r);
+    if (request !== selectionRequest.current) return;
     setSelected(detail);
     mapRef.current?.flyTo({ center: [r.lng, r.lat], zoom: 13.5 });
-    api.get(`/api/property/${r.id}/comps`).then((d) => setComps(d.comps)).catch(() => {});
-    api.get(`/api/property/${r.id}/environmental`).then(setEnv).catch(() => {});
+    api.get(`/api/property/${r.id}/comps`)
+      .catch(() => ({ comps: [], source: "unavailable" }))
+      .then((result) => {
+        if (request === selectionRequest.current) setCompResult(result);
+      });
+    api.get(`/api/property/${r.id}/environmental`).then((result) => {
+      if (request === selectionRequest.current) setEnv(result);
+    }).catch(() => {});
   }
 
   async function doSearch(e: React.FormEvent) {
@@ -317,15 +326,20 @@ export default function MapPage() {
                 </div>
               )}
               {tab === "comps" && (
-                comps.length ? comps.map((c, i) => (
-                  <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--border)", fontSize: 12.5 }}>
-                    <span>
-                      <span className={`pill ${c.status === "sold" ? "" : "blue"}`} style={{ marginRight: 6 }}>{c.status === "sold" ? "Sold" : "Listed"}</span>
-                      {c.acreage} ac · {c.distance_miles} mi
-                    </span>
-                    <span style={{ fontWeight: 600 }}>${Number(c.price_per_acre).toLocaleString()}/ac</span>
-                  </div>
-                )) : <div className="empty">Loading comps.</div>
+                <div>
+                  {!compResult && <div className="empty">Loading comps.</div>}
+                  {compResult?.source === "unavailable" && <div className="empty">Live comparable sales are unavailable.</div>}
+                  {compResult?.source === "demo" && <div className="pill amber">Demo data</div>}
+                  {compResult?.comps.map((c, i) => (
+                    <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "7px 0", borderBottom: "1px solid var(--border)", fontSize: 12.5 }}>
+                      <span>
+                        <span className={`pill ${c.status === "sold" ? "" : "blue"}`} style={{ marginRight: 6 }}>{c.status === "sold" ? "Sold" : "Listed"}</span>
+                        {c.acreage} ac · {c.distance_miles} mi
+                      </span>
+                      <span style={{ fontWeight: 600 }}>${Number(c.price_per_acre).toLocaleString()}/ac</span>
+                    </div>
+                  ))}
+                </div>
               )}
               {tab === "environmental" && (
                 env ? (

@@ -192,7 +192,10 @@ def underwrite_deal(org_id: str, user_id: str, deal_id: str, calculator: str | N
             return {"error": "Attach a property to this deal to underwrite land."}
         connector = DataTreeConnector()
         comps = connector.comps(prop)
+        if not comps:
+            return {"error": "Live comparable sales are unavailable. DealFlow can't calculate a land offer without them."}
         result = land_offer(prop, comps, (profile.get("buy_box") or {}))
+        result["comps_source"] = "demo"
     else:
         fn = CALCULATORS.get(calc_key)
         if not fn:

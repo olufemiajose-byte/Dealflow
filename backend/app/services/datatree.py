@@ -176,7 +176,9 @@ class DataTreeConnector:
         return _mock_parcel(apn, params.get("address"), params.get("owner"), params.get("county"), params.get("state"))
 
     def comps(self, prop: dict[str, Any]) -> list[dict[str, Any]]:
-        # Live comps endpoint wiring follows the same slot; fixtures until then.
+        # The live integration currently provides property details only.
+        if not self.s.datatree_mock:
+            return []
         return _mock_comps(prop)
 
     def environmental(self, prop: dict[str, Any]) -> dict[str, Any]:
