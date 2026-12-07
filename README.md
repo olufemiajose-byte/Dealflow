@@ -114,7 +114,9 @@ registrations that only the business owner can create. In order:
    portal, and plan mirroring are built.
 5. **Property data (when contracted)**: `DATATREE_API_KEY` and
    `DATATREE_MOCK=false`. The connector normalizes live payloads into the
-   same shape the whole app already runs on.
+   same shape for property details. Live comparable sales still need an
+   integration. Land underwriting is unavailable in live mode until then,
+   and simulated comparable sales are labeled in demo mode.
 6. **Domain + Sentry**: point the domain at Render, set both Sentry DSNs.
 
 What no code can shortcut: A2P/TCPA registration approval, DataTree

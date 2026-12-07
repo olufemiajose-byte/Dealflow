@@ -39,6 +39,7 @@ export default function DealDetail() {
 
   async function underwrite() {
     setUwBusy(true);
+    setUw(null);
     try {
       setUw(await api.post("/api/ai/underwrite", { deal_id: id, inputs: {} }));
     } catch (e: any) {
@@ -144,6 +145,11 @@ export default function DealDetail() {
             </div>
             {uw ? (
               <div style={{ fontSize: 13.5 }}>
+                {uw.comps_source === "demo" && (
+                  <p style={{ color: "var(--amber)", marginBottom: 10 }}>
+                    Demo data. Comparable sales and offer estimates are simulated.
+                  </p>
+                )}
                 {uw.recommended_offer !== undefined && (
                   <div style={{ display: "flex", gap: 22, marginBottom: 10 }}>
                     <div><div className="stat-label">Offer</div><div className="stat-value em" style={{ fontSize: 21 }}>${Number(uw.recommended_offer).toLocaleString()}</div></div>
