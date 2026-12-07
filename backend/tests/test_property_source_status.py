@@ -268,3 +268,69 @@ def test_incomplete_legacy_raw_payload_is_not_labeled_live():
     source = datatree.property_source(incomplete_legacy)
     assert source["data_source"] == "unverified"
     assert source["data_next_step"]
+
+
+def test_partial_live_report_preserves_saved_non_demo_fields(monkeypatch):
+    monkeypatch.setattr(datatree, "get_settings", lambda: _live_settings(api_key="configured"))
+    monkeypatch.setattr(
+        DataTreeConnector,
+        "_live_search",
+        lambda self, params: {
+            "apn": None,
+            "address": "100 Main St",
+            "city": None,
+            "state": None,
+            "zip": None,
+            "county": None,
+            "lat": None,
+            "lng": None,
+            "acreage": None,
+            "property_type": None,
+            "owner_name": "Updated Owner LLC",
+            "owner_mailing_address": None,
+            "assessed_value": None,
+            "last_sale_price": None,
+            "last_sale_date": None,
+            "legal_description": None,
+            "source": "live",
+            "raw": {"Reports": [{"Data": {"OwnerInformation": {"OwnerNames": "Updated Owner LLC"}}}]},
+        },
+    )
+    existing_live = {
+        "id": "prop-live",
+        "apn": "55-66-77",
+        "address": "100 Main St",
+        "city": "Austin",
+        "state": "TX",
+        "zip": "78701",
+        "county": "Travis",
+        "lat": 30.27,
+        "lng": -97.74,
+        "acreage": 5.0,
+        "property_type": "Residential",
+        "flood_zone": None,
+        "wetlands": None,
+        "slope_flag": None,
+        "utilities": {},
+        "last_sale_price": 120000,
+        "last_sale_date": "2024-01-15",
+        "assessed_value": 100000,
+        "owner_name": "Old Owner LLC",
+        "owner_mailing_address": "PO Box 1",
+        "datatree_payload": {"source": "live", "raw": {}},
+    }
+    captured = {}
+
+    def fake_q1(sql, params):
+        if sql.strip().startswith("select * from properties"):
+            return existing_live
+        captured["sql"] = sql
+        captured["params"] = params
+        return existing_live
+
+    monkeypatch.setattr(datatree, "q1", fake_q1)
+    datatree.fetch_and_store("org-1", {"apn": "55-66-77"}, force_refresh=True)
+    # lat (index 5), lng (index 6), and updated owner_name (index 17)
+    assert captured["params"][5] == 30.27
+    assert captured["params"][6] == -97.74
+    assert captured["params"][17] == "Updated Owner LLC"

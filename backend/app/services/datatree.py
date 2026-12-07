@@ -359,15 +359,28 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
     existing = None
     if data.get("apn"):
         existing = q1(
-            "select id from properties where org_id = %s and apn = %s", (org_id, data["apn"]),
+            "select * from properties where org_id = %s and apn = %s", (org_id, data["apn"]),
         )
+    preserve_existing = (
+        existing is not None
+        and data.get("source") == "live"
+        and property_source(existing)["data_source"] != "demo"
+    )
+
+    def _pick(key: str) -> Any:
+        val = data.get(key)
+        if val is not None:
+            return val
+        return existing.get(key) if preserve_existing else None
+
+    utilities = data.get("utilities") or (existing.get("utilities") if preserve_existing else None) or {}
     fields = (
-        data.get("address"), data.get("city"), data.get("state"), data.get("zip"),
-        data.get("county"), data.get("lat"), data.get("lng"), data.get("acreage"),
-        data.get("property_type"), jsonb(data), data.get("flood_zone"),
-        data.get("wetlands"), data.get("slope_flag"), jsonb(data.get("utilities") or {}),
-        data.get("last_sale_price"), data.get("last_sale_date"),
-        data.get("assessed_value"), data.get("owner_name"), data.get("owner_mailing_address"),
+        _pick("address"), _pick("city"), _pick("state"), _pick("zip"),
+        _pick("county"), _pick("lat"), _pick("lng"), _pick("acreage"),
+        _pick("property_type"), jsonb(data), _pick("flood_zone"),
+        _pick("wetlands"), _pick("slope_flag"), jsonb(utilities),
+        _pick("last_sale_price"), _pick("last_sale_date"),
+        _pick("assessed_value"), _pick("owner_name"), _pick("owner_mailing_address"),
     )
     if existing:
         return q1(
@@ -390,5 +403,5 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
         values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now(), %s, %s, %s, %s, %s, %s, %s, %s, %s)
         returning *
         """,
-        (org_id, data["apn"]) + fields,
+        (org_id, data.get("apn")) + fields,
     )
