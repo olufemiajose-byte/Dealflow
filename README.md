@@ -69,6 +69,14 @@ Tests (includes the cross-tenant RLS proof against your DATABASE_URL):
 python -m pytest backend/tests
 ```
 
+End-to-end smoke check (migrates a throwaway Postgres, boots uvicorn in the Render single-service shape with `AUTH_MODE=dev` and mock providers, verifies SPA serving, auth, onboarding, synthetic CRM/deal heartbeat, AI fallback, nightly cron, and cross-tenant API isolation):
+
+```bash
+python scripts/smoke.py --spawn --migrate
+# Or against an already-running dev-auth staging URL:
+python scripts/smoke.py --base-url https://<your-staging-app>.onrender.com
+```
+
 Nightly loop on demand:
 
 ```bash
