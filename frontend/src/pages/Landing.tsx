@@ -5,18 +5,10 @@ import { useState } from "react";
 import { api, setToken } from "../api";
 import { useSession } from "../store";
 
-const PILLARS = [
-  { t: "Select markets", d: "Define the team’s buy box and apply the same criteria to new opportunities." },
-  { t: "Manage outreach", d: "Keep campaigns, conversations, and follow-ups in one workspace." },
-  { t: "Review deals", d: "Give each deal a score, an owner, a probability, and a next action with a due date." },
-  { t: "Manage sales", d: "Keep buyer lists, deal documents, and sale activity together." },
-  { t: "Oversee operations", d: "Review performance, client relationships, and open work from one workspace." },
-];
-
-const AI_POINTS = [
-  ["Spot stalled deals", "The morning briefing surfaces overdue work and deals that need a next action."],
-  ["Find follow-up gaps", "Review relationship gaps and use AI to draft the next message for your team to review."],
-  ["Review deal assumptions", "Compare the numbers against your team’s investment criteria before deciding what to pursue."],
+const AGENT_WORKFLOWS = [
+  ["Find what’s stalled", "Ask which deals are overdue, what the next action is, and who owns it."],
+  ["Draft work for your team", "Use your pipeline and firm procedures to prepare a follow-up or summarize a deal for review."],
+  ["Carry out the next step", "Confirm a proposed task, deal update, or draft. DealFlow saves the change and logs it."],
 ];
 
 export default function Landing() {
@@ -61,10 +53,10 @@ export default function Landing() {
       {/* Hero */}
       <div style={{ textAlign: "center", padding: "9vh 6vw 6vh", background: "radial-gradient(900px 400px at 50% -10%, var(--emerald-dim), transparent)" }}>
         <h1 style={{ fontSize: "clamp(34px, 5.5vw, 60px)", lineHeight: 1.06, letterSpacing: "-0.03em", maxWidth: 900, margin: "0 auto" }}>
-          The operating system for established real estate firms
+          An AI operating agent for real estate firms
         </h1>
         <p style={{ color: "var(--text-dim)", fontSize: 17, maxWidth: 640, margin: "18px auto 0", lineHeight: 1.6 }}>
-          Move deals through your existing review process with fewer delays. DealFlow gives teams a shared view of decisions, handoffs, and stalled opportunities so they can see where time and margin are slipping away.
+          Message DealFlow to review active deals, draft follow-ups, and put the next step into motion. It uses your team’s pipeline and procedures to help you spot where work is stalling.
         </p>
         <div style={{ marginTop: 28, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
           <button className="primary" style={{ padding: "13px 30px", fontSize: 15.5 }} onClick={() => setAuthOpen("signup")}>
@@ -72,45 +64,19 @@ export default function Landing() {
           </button>
         </div>
         <p style={{ color: "var(--text-faint)", fontSize: 12.5, marginTop: 14 }}>
-          For acquisition, investment, brokerage, development, and property management teams.
+          For established firms across acquisition, investment, brokerage, development, and property management.
         </p>
       </div>
 
-      {/* How it starts */}
-      <div style={{ padding: "5vh 6vw", maxWidth: 1100, margin: "0 auto" }}>
-        <div className="card" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 22, padding: "26px 28px" }}>
-          {[
-            ["Describe how your team works", "Tell the onboarding assistant which markets you serve, who’s on your team, and where work slows down."],
-            ["Set up your workspace", "Configure the pipeline and tools around the work your team does."],
-            ["Make handoffs accountable", "Review what needs attention and give each outstanding action an owner and a due date."],
-          ].map(([t, d]) => (
-            <div key={t as string}>
-              <h3 style={{ marginBottom: 6 }}>{t}</h3>
-              <p style={{ color: "var(--text-dim)", fontSize: 13.5 }}>{d}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Pillars */}
-      <div style={{ padding: "4vh 6vw 2vh", maxWidth: 1100, margin: "0 auto" }}>
-        <h2 style={{ fontSize: 26, textAlign: "center" }}>From market selection through ongoing operations</h2>
-        <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 24 }}>
-          {PILLARS.map((p) => (
-            <div className="card" key={p.t}>
-              <h3 style={{ margin: "6px 0" }}>{p.t}</h3>
-              <p style={{ color: "var(--text-dim)", fontSize: 13 }}>{p.d}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* AI section */}
+      {/* Agent workflow */}
       <div style={{ padding: "6vh 6vw", maxWidth: 1100, margin: "0 auto" }}>
         <div className="card briefing-card" style={{ padding: "30px 32px" }}>
-          <h2 style={{ marginBottom: 18 }}>See where deals need attention</h2>
+          <h2 style={{ marginBottom: 12 }}>What you can delegate</h2>
+          <blockquote style={{ margin: "0 0 24px", fontSize: 17, color: "var(--text-dim)" }}>
+            “Which deals are waiting on us? Draft a follow-up for the deal closest to a decision.”
+          </blockquote>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 20 }}>
-            {AI_POINTS.map(([t, d]) => (
+            {AGENT_WORKFLOWS.map(([t, d]) => (
               <div key={t}>
                 <h3 style={{ marginBottom: 6 }}>{t}</h3>
                 <p style={{ color: "var(--text-dim)", fontSize: 13.5 }}>{d}</p>
@@ -122,14 +88,17 @@ export default function Landing() {
 
       {/* Final CTA */}
       <div style={{ textAlign: "center", padding: "4vh 6vw 10vh" }}>
-        <h2 style={{ fontSize: 24 }}>Set up DealFlow around your team’s workflow</h2>
+        <h2 style={{ fontSize: 24 }}>Give DealFlow one workflow to run</h2>
+        <p style={{ color: "var(--text-dim)", fontSize: 15, marginTop: 10 }}>
+          In setup, tell DealFlow how your team reviews deals and where work tends to slow down.
+        </p>
         <button className="primary" style={{ padding: "13px 30px", fontSize: 15.5, marginTop: 20 }} onClick={() => setAuthOpen("signup")}>
           Create a workspace
         </button>
       </div>
 
       <div style={{ borderTop: "1px solid var(--border)", padding: "18px 6vw", fontSize: 12.5, color: "var(--text-faint)", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
-        <span>DealFlow. The Operating System for Real Estate.</span>
+        <span>DealFlow. The operating agent for real estate firms.</span>
         <span>Deals are tracked here. Closings happen at title companies and brokerages.</span>
       </div>
 
