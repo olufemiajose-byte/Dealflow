@@ -9,6 +9,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { api } from "../api";
 import { useSession } from "../store";
+import { EnvironmentalPanel, PropertyOverviewPanel } from "../components/PropertyPanels";
 
 const STAGE_COLORS: Record<string, string> = {
   opportunity: "#5ca6e5", qualification: "#5ca6e5", analysis: "#f5b04c",
@@ -70,6 +71,7 @@ export default function MapPage() {
   const markersRef = useRef<maplibregl.Marker[]>([]);
   const [records, setRecords] = useState<any[]>([]);
   const [hotspots, setHotspots] = useState<any[]>([]);
+  const [hotspotMeta, setHotspotMeta] = useState<{ source?: string; notes?: string; next_step?: string }>({});
   const [selected, setSelected] = useState<any>(null);
   const [tab, setTab] = useState<"overview" | "comps" | "environmental">("overview");
   const [comps, setComps] = useState<any[]>([]);
@@ -80,13 +82,22 @@ export default function MapPage() {
   const [dealsOnly, setDealsOnly] = useState(false);
   const [minSize, setMinSize] = useState("");
   const [search, setSearch] = useState({ apn: "", address: "", county: "", state: "" });
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [showSearch, setShowSearch] = useState(false);
 
   const rf = roleFilters(profile?.role_key);
 
   const load = () => {
     api.get("/api/map/records").then((d) => setRecords(d.records)).catch(() => {});
-    api.get("/api/map/hotspots").then((d) => setHotspots(d.points)).catch(() => {});
+    api.get("/api/map/hotspots")
+      .then((d) => {
+        setHotspots(d.points || []);
+        setHotspotMeta({ source: d.source, notes: d.notes, next_step: d.next_step });
+      })
+      .catch(() => {
+        setHotspots([]);
+        setHotspotMeta({ source: "unavailable" });
+      });
   };
   useEffect(load, []);
 
@@ -200,11 +211,41 @@ export default function MapPage() {
     setSelected(detail);
     mapRef.current?.flyTo({ center: [r.lng, r.lat], zoom: 13.5 });
     api.get(`/api/property/${r.id}/comps`).then((d) => setComps(d.comps)).catch(() => {});
-    api.get(`/api/property/${r.id}/environmental`).then(setEnv).catch(() => {});
+    api.get(`/api/property/${r.id}/environmental`)
+      .then(setEnv)
+      .catch(() =>
+        setEnv({
+          source: "unavailable",
+          flood_zone: null,
+          wetlands: null,
+          slope_flag: null,
+          utilities: {},
+          notes: "Live environmental data is unavailable.",
+          next_step: "Verify FEMA flood panel, USFWS NWI wetlands overlay, topography and slope, and utility availability with county Environmental Health.",
+        })
+      );
+  }
+
+  async function refreshSelected() {
+    if (!selected?.id) return;
+    try {
+      const updated = await api.post(`/api/property/${selected.id}/refresh`);
+      setSelected(updated);
+      load();
+      api.get(`/api/property/${updated.id}/environmental`).then(setEnv).catch(() => {});
+      toast(
+        updated.data_source === "live"
+          ? "Property refreshed from live DataTree."
+          : "Demo property fixture refreshed (not live DataTree data)."
+      );
+    } catch (err: any) {
+      toast(err.message);
+    }
   }
 
   async function doSearch(e: React.FormEvent) {
     e.preventDefault();
+    setSearchError(null);
     try {
       const p = await api.post("/api/property/search", {
         apn: search.apn || null, address: search.address || null,
@@ -213,8 +254,13 @@ export default function MapPage() {
       setShowSearch(false);
       load();
       select(p);
-      toast("Property pulled from DataTree and saved.");
+      toast(
+        p.data_source === "live"
+          ? "Property pulled from live DataTree and saved."
+          : "Demo property fixture loaded (not live DataTree data)."
+      );
     } catch (err: any) {
+      setSearchError(err.message);
       toast(err.message);
     }
   }
@@ -250,10 +296,22 @@ export default function MapPage() {
         />
         <button className={dealsOnly ? "primary small" : "small"} onClick={() => setDealsOnly(!dealsOnly)}>In pipeline</button>
         {rf.hotspots && (
-          <button className={showHeat ? "primary small" : "small"} onClick={() => setShowHeat(!showHeat)}>Hot spots</button>
+          hotspotMeta.source === "unavailable" ? (
+            <button
+              className="small"
+              disabled
+              title={[hotspotMeta.notes, hotspotMeta.next_step].filter(Boolean).join(" ")}
+            >
+              Hot spots unavailable
+            </button>
+          ) : (
+            <button className={showHeat ? "primary small" : "small"} onClick={() => setShowHeat(!showHeat)}>
+              {hotspotMeta.source === "demo" ? "Hot spots (demo)" : "Hot spots"}
+            </button>
+          )
         )}
         <button className="small" onClick={() => setShowList(!showList)}>{showList ? "Hide list" : "Show list"}</button>
-        <button className="primary small" onClick={() => setShowSearch(true)}>Property lookup</button>
+        <button className="primary small" onClick={() => { setSearchError(null); setShowSearch(true); }}>Property lookup</button>
       </div>
 
       <div style={{ flex: 1, position: "relative", display: "flex" }}>
@@ -272,7 +330,11 @@ export default function MapPage() {
                   background: selected?.id === r.id ? "var(--emerald-dim)" : undefined,
                 }}
               >
-                <div style={{ fontWeight: 600, fontSize: 13 }}>{r.address || `${r.county} parcel`}</div>
+                <div style={{ fontWeight: 600, fontSize: 13 }}>
+                  {r.address || `${r.county} parcel`}
+                  {r.data_source === "demo" && <span className="pill amber" style={{ marginLeft: 6 }}>Demo</span>}
+                  {r.data_source === "unverified" && <span className="pill dim" style={{ marginLeft: 6 }}>Unverified</span>}
+                </div>
                 <div style={{ fontSize: 12, color: "var(--text-dim)", marginTop: 2 }}>
                   {r.county}, {r.state} · {r.acreage ?? "?"} ac
                   {r.assessed_value ? ` · $${Number(r.assessed_value).toLocaleString()}` : ""}
@@ -307,14 +369,7 @@ export default function MapPage() {
             </div>
             <div style={{ padding: "12px 16px" }}>
               {tab === "overview" && (
-                <div style={{ fontSize: 13, display: "grid", gridTemplateColumns: "auto 1fr", gap: "5px 14px" }}>
-                  <span style={{ color: "var(--text-dim)" }}>Acreage</span><span>{selected.acreage ?? "n/a"}</span>
-                  <span style={{ color: "var(--text-dim)" }}>Owner</span><span>{selected.owner_name || "n/a"}</span>
-                  <span style={{ color: "var(--text-dim)" }}>Mailing</span><span>{selected.owner_mailing_address || "n/a"}</span>
-                  <span style={{ color: "var(--text-dim)" }}>Assessed</span><span>{selected.assessed_value ? `$${Number(selected.assessed_value).toLocaleString()}` : "n/a"}</span>
-                  <span style={{ color: "var(--text-dim)" }}>Last sale</span><span>{selected.last_sale_price ? `$${Number(selected.last_sale_price).toLocaleString()} (${selected.last_sale_date || "?"})` : "n/a"}</span>
-                  <span style={{ color: "var(--text-dim)" }}>Legal</span><span>{selected.legal_description || "n/a"}</span>
-                </div>
+                <PropertyOverviewPanel property={selected} />
               )}
               {tab === "comps" && (
                 comps.length ? comps.map((c, i) => (
@@ -328,16 +383,7 @@ export default function MapPage() {
                 )) : <div className="empty">Loading comps.</div>
               )}
               {tab === "environmental" && (
-                env ? (
-                  <div>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 10 }}>
-                      <span className={`pill ${["A", "AE", "VE"].includes(env.flood_zone) ? "red" : ""}`}>Flood {env.flood_zone}</span>
-                      <span className={`pill ${env.wetlands ? "amber" : "dim"}`}>{env.wetlands ? "Wetlands flagged" : "No wetlands flag"}</span>
-                      <span className={`pill ${env.slope_flag === "steep" ? "amber" : "dim"}`}>Slope: {env.slope_flag}</span>
-                    </div>
-                    <div style={{ fontSize: 12.5, color: "var(--text-dim)" }}>{env.notes}</div>
-                  </div>
-                ) : <div className="empty">Loading environmental data.</div>
+                <EnvironmentalPanel env={env} />
               )}
               <div style={{ display: "flex", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
                 {selected.deals?.length ? (
@@ -345,7 +391,7 @@ export default function MapPage() {
                 ) : (
                   <button className="primary small" onClick={addToPipeline}>Add to pipeline</button>
                 )}
-                <button className="small" onClick={() => api.post(`/api/property/${selected.id}/refresh`).then((p) => { setSelected(p); load(); })}>Refresh data</button>
+                <button className="small" onClick={refreshSelected}>Refresh data</button>
               </div>
             </div>
           </div>
@@ -356,6 +402,11 @@ export default function MapPage() {
         <div className="modal-scrim" onClick={() => setShowSearch(false)}>
           <form className="modal" style={{ width: 420 }} onClick={(e) => e.stopPropagation()} onSubmit={doSearch}>
             <h2 style={{ marginBottom: 14 }}>Property lookup</h2>
+            {searchError && (
+              <div style={{ color: "var(--red)", fontSize: 12.5, marginBottom: 12 }}>
+                {searchError}
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div><label>APN</label><input value={search.apn} onChange={(e) => setSearch({ ...search, apn: e.target.value })} /></div>
               <div><label>Address</label><input value={search.address} onChange={(e) => setSearch({ ...search, address: e.target.value })} /></div>
