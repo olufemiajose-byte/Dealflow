@@ -373,6 +373,17 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
             return val
         return existing.get(key) if preserve_existing else None
 
+    owner_changed = (
+        existing is not None
+        and data.get("owner_name") is not None
+        and existing.get("owner_name") is not None
+        and data["owner_name"] != existing["owner_name"]
+    )
+    owner_mailing_address = (
+        data.get("owner_mailing_address")
+        if owner_changed
+        else _pick("owner_mailing_address")
+    )
     utilities = data.get("utilities") or (existing.get("utilities") if preserve_existing else None) or {}
     fields = (
         _pick("address"), _pick("city"), _pick("state"), _pick("zip"),
@@ -380,7 +391,7 @@ def fetch_and_store(org_id: str, params: dict[str, Any], force_refresh: bool = F
         _pick("property_type"), jsonb(data), _pick("flood_zone"),
         _pick("wetlands"), _pick("slope_flag"), jsonb(utilities),
         _pick("last_sale_price"), _pick("last_sale_date"),
-        _pick("assessed_value"), _pick("owner_name"), _pick("owner_mailing_address"),
+        _pick("assessed_value"), _pick("owner_name"), owner_mailing_address,
     )
     if existing:
         return q1(

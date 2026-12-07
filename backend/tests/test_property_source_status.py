@@ -330,10 +330,11 @@ def test_partial_live_report_preserves_saved_non_demo_fields(monkeypatch):
 
     monkeypatch.setattr(datatree, "q1", fake_q1)
     datatree.fetch_and_store("org-1", {"apn": "55-66-77"}, force_refresh=True)
-    # lat (index 5), lng (index 6), and updated owner_name (index 17)
+    # lat (index 5), lng (index 6), updated owner_name (index 17), and cleared owner_mailing_address (index 18)
     assert captured["params"][5] == 30.27
     assert captured["params"][6] == -97.74
     assert captured["params"][17] == "Updated Owner LLC"
+    assert captured["params"][18] is None
 
 
 def test_property_refresh_uses_updated_property_id_for_deals(monkeypatch):
