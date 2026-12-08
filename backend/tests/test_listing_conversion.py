@@ -179,6 +179,17 @@ def test_attribution_mismatch_and_insufficient_data():
     )
     assert zero_views["funnel_stage"] == "insufficient_data"
 
+    zero_views_with_defect = run_listing_conversion_skill(
+        "org-a",
+        _base_250_22_payload(
+            metrics={"views": 0, "saves": 0, "inquiries": 0},
+            channel_checks={"phone_number_verified": False},
+        ),
+    )
+    assert zero_views_with_defect["funnel_stage"] == "insufficient_data"
+    assert zero_views_with_defect["channel_defect_detected"] is True
+    assert zero_views_with_defect["recommended_checks_and_fixes"][0]["kind"] == "fix"
+
 
 def test_mismatched_comparables_excluded_from_history_baseline():
     payload = _base_250_22_payload(

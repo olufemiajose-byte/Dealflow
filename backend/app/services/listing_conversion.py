@@ -344,7 +344,15 @@ def diagnose_listing_conversion(
         proven_facts.append(defect["fact"])
 
     not_proven: list[str] = []
-    recommendations: list[dict[str, Any]] = []
+    recommendations: list[dict[str, Any]] = [
+        {
+            "priority": "high",
+            "kind": "fix",
+            "title": defect["fix_title"],
+            "detail": defect["fix_detail"],
+        }
+        for defect in channel_defects
+    ]
     proposed_actions: list[dict[str, Any]] = []
 
     # 1. Check attribution anomalies before interpreting rates.
@@ -509,15 +517,7 @@ def diagnose_listing_conversion(
                     "additional market or pricing factors are also suppressing inquiries."
                 )
 
-        # Concrete fixes (for verified defects) and checks (for hypotheses).
-        for defect in channel_defects:
-            recommendations.append({
-                "priority": "high",
-                "kind": "fix",
-                "title": defect["fix_title"],
-                "detail": defect["fix_detail"],
-            })
-
+        # Concrete checks for hypotheses (verified defect fixes are already queued above).
         if funnel_stage == "inquiry_conversion_stage":
             if not channel_defects:
                 recommendations.append({
