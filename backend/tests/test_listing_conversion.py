@@ -155,6 +155,17 @@ def test_benchmark_required_when_nonzero_inquiries_without_baseline():
     assert result["benchmark"]["source"] == "none"
 
 
+def test_unmeasurable_save_target_with_zero_saves_never_reports_on_track():
+    payload = _base_250_22_payload(
+        metrics={"views": 250, "saves": 0, "inquiries": 0},
+        target={"min_inquiry_per_save_rate": 0.2},
+    )
+    result = run_listing_conversion_skill("org-a", payload)
+
+    assert result["funnel_stage"] == "benchmark_required"
+    assert any("could not be evaluated" in item for item in result["not_proven"])
+
+
 def test_attribution_mismatch_and_insufficient_data():
     mismatch = run_listing_conversion_skill(
         "org-a",

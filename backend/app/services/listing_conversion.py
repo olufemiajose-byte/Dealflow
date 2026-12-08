@@ -385,6 +385,7 @@ def diagnose_listing_conversion(
         save_below = False
         inquiry_below = False
         exposure_below = False
+        compared_any = False
 
         if history_baseline:
             h_save = history_baseline["save_rate"]
@@ -402,52 +403,51 @@ def diagnose_listing_conversion(
                 f"and {exp_s if exp_s is not None else 'n/a'} inquiries from {m.saves} saves)."
             )
 
-            if h_save is not None and h_save > 0 and save_rate is not None and save_rate < h_save * BELOW_HISTORY_RATIO:
-                save_below = True
-            if (
-                h_inq_view is not None
-                and h_inq_view > 0
-                and inquiry_per_view is not None
-                and (
-                    inquiry_per_view < h_inq_view * BELOW_HISTORY_RATIO
-                    or (inquiries == 0 and (exp_v or 0) >= 1.0)
-                )
-            ):
-                inquiry_below = True
-            if (
-                h_inq_save is not None
-                and h_inq_save > 0
-                and inquiry_per_save is not None
-                and (
-                    inquiry_per_save < h_inq_save * BELOW_HISTORY_RATIO
-                    or (inquiries == 0 and (exp_s or 0) >= 1.0)
-                )
-            ):
-                inquiry_below = True
-            if h_vpd is not None and h_vpd > 0 and views_per_day < h_vpd * 0.5:
-                exposure_below = True
+            if h_save is not None and h_save > 0 and save_rate is not None:
+                compared_any = True
+                if save_rate < h_save * BELOW_HISTORY_RATIO:
+                    save_below = True
+            if h_inq_view is not None and h_inq_view > 0 and inquiry_per_view is not None:
+                compared_any = True
+                if inquiry_per_view < h_inq_view * BELOW_HISTORY_RATIO or (inquiries == 0 and (exp_v or 0) >= 1.0):
+                    inquiry_below = True
+            if h_inq_save is not None and h_inq_save > 0 and inquiry_per_save is not None:
+                compared_any = True
+                if inquiry_per_save < h_inq_save * BELOW_HISTORY_RATIO or (inquiries == 0 and (exp_s or 0) >= 1.0):
+                    inquiry_below = True
+            if h_vpd is not None and h_vpd > 0:
+                compared_any = True
+                if views_per_day < h_vpd * 0.5:
+                    exposure_below = True
 
         if target_baseline:
             t_label = target_baseline["target_label"] or "configured firm target"
             target_parts = []
             if target_baseline["min_save_rate"] is not None:
                 target_parts.append(f"min save rate {_fmt_pct(target_baseline['min_save_rate'])}")
-                if save_rate is not None and save_rate < target_baseline["min_save_rate"]:
-                    save_below = True
+                if save_rate is not None:
+                    compared_any = True
+                    if save_rate < target_baseline["min_save_rate"]:
+                        save_below = True
             if target_baseline["min_inquiry_per_view_rate"] is not None:
                 target_parts.append(
                     f"min inquiries/view {_fmt_pct(target_baseline['min_inquiry_per_view_rate'])}"
                 )
-                if inquiry_per_view is not None and inquiry_per_view < target_baseline["min_inquiry_per_view_rate"]:
-                    inquiry_below = True
+                if inquiry_per_view is not None:
+                    compared_any = True
+                    if inquiry_per_view < target_baseline["min_inquiry_per_view_rate"]:
+                        inquiry_below = True
             if target_baseline["min_inquiry_per_save_rate"] is not None:
                 target_parts.append(
                     f"min inquiries/save {_fmt_pct(target_baseline['min_inquiry_per_save_rate'])}"
                 )
-                if inquiry_per_save is not None and inquiry_per_save < target_baseline["min_inquiry_per_save_rate"]:
-                    inquiry_below = True
+                if inquiry_per_save is not None:
+                    compared_any = True
+                    if inquiry_per_save < target_baseline["min_inquiry_per_save_rate"]:
+                        inquiry_below = True
             if target_baseline["min_views_per_day"] is not None:
                 target_parts.append(f"min {target_baseline['min_views_per_day']} views/day")
+                compared_any = True
                 if views_per_day < target_baseline["min_views_per_day"]:
                     exposure_below = True
             proven_facts.append(f"Evaluated against {t_label}: {', '.join(target_parts)}.")
@@ -468,6 +468,16 @@ def diagnose_listing_conversion(
                 proven_facts.append(
                     f"Listing generated {m.views} views with 0 saves and 0 attributed inquiries."
                 )
+            else:
+                funnel_stage = "benchmark_required"
+        elif not compared_any:
+            not_proven.append(
+                "The supplied benchmark could not be evaluated against the current metrics "
+                "(for example, an inquiries-per-save target with 0 saves), so on-track status "
+                "is not proven."
+            )
+            if channel_defects:
+                funnel_stage = "inquiry_conversion_stage"
             else:
                 funnel_stage = "benchmark_required"
         else:
