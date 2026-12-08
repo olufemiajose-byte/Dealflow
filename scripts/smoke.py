@@ -464,12 +464,12 @@ def main() -> int:
             base_url = f"http://127.0.0.1:{port}"
             cron_secret = args.cron_secret or secrets.token_hex(16)
             env = os.environ.copy()
-            env.setdefault("APP_ENV", "staging")
-            env.setdefault("AUTH_MODE", "dev")
-            env.setdefault("APP_SECRET", secrets.token_hex(24))
-            env.setdefault("DATATREE_MOCK", "true")
-            env.setdefault("TELEPHONY_MOCK", "true")
-            env.setdefault("AI_MOCK", "true")
+            env["APP_ENV"] = "staging"
+            env["AUTH_MODE"] = "dev"
+            env["APP_SECRET"] = secrets.token_hex(24)
+            env["DATATREE_MOCK"] = "true"
+            env["TELEPHONY_MOCK"] = "true"
+            env["AI_MOCK"] = "true"
             env["CRON_SECRET"] = cron_secret
             proc = subprocess.Popen(
                 [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
