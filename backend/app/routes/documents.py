@@ -1,5 +1,8 @@
 """Documents and templates. One-click generation from any deal, PDF render,
 user template upload feeding the knowledge layer."""
+import re
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
@@ -79,10 +82,13 @@ def document_pdf(document_id: str, user: CurrentUser = Depends(get_current_user)
     if not doc:
         raise HTTPException(404, "Document not found")
     pdf = render_pdf(doc["title"], doc.get("body") or "")
+    title = doc["title"][:60]
+    ascii_title = re.sub(r"[^a-zA-Z0-9 ._-]", "_", title).strip(" ._") or "dealflow-document"
+    encoded_filename = quote(f"{title}.pdf", safe="")
     return Response(
         content=pdf,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{doc["title"][:60]}.pdf"'},
+        headers={"Content-Disposition": f"""attachment; filename="{ascii_title}.pdf"; filename*=UTF-8''{encoded_filename}"""},
     )
 
 

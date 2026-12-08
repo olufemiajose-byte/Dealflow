@@ -1,4 +1,6 @@
 """The AI COO: chat, confirmed writes, underwriting, county research, usage."""
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -7,6 +9,7 @@ from ..db import q, q1
 from ..schemas import ChatIn, ExecuteActionIn, UnderwriteIn
 from ..services.actions import execute_action
 from ..services.coo import chat as coo_chat
+from ..services.deal_review import ReviewTarget, chat_review_by_title, list_review_criteria, review_deal
 from ..services.land_engine import county_research
 from ..services.underwriter import underwrite_deal
 
@@ -17,6 +20,11 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 def chat(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
     if not body.messages:
         raise HTTPException(422, "Send at least one message")
+    review = chat_review_by_title(user.org_id, user.id, body.messages)
+    if isinstance(review, ReviewTarget):
+        return coo_chat(user.org_id, user.id, body.messages, review_target=review)
+    if review is not None:
+        return review
     return coo_chat(user.org_id, user.id, body.messages)
 
 
@@ -35,6 +43,22 @@ def coach(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
 def execute(body: ExecuteActionIn, user: CurrentUser = Depends(get_current_user)):
     """Commit a write the user confirmed in the UI."""
     return execute_action(user, body.action)
+
+
+class DealReviewIn(BaseModel):
+    deal_id: UUID
+    criteria: str = Field(default="", max_length=4000)
+    criteria_id: UUID | None = None
+
+
+@router.post("/skills/deal-review")
+def deal_review(body: DealReviewIn, user: CurrentUser = Depends(get_current_user)):
+    return review_deal(user.org_id, user.id, str(body.deal_id), body.criteria, body.criteria_id)
+
+
+@router.get("/skills/deal-review/criteria")
+def deal_review_criteria(user: CurrentUser = Depends(get_current_user)):
+    return list_review_criteria(user.org_id)
 
 
 @router.post("/underwrite")

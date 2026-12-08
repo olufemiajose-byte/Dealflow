@@ -10,7 +10,7 @@ export default function DocumentsPage() {
   const [view, setView] = useState<any>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [upload, setUpload] = useState({ title: "", doc_type: "contract", body_template: "" });
-  const [kUpload, setKUpload] = useState({ kind: "sop", content: "" });
+  const [kUpload, setKUpload] = useState({ kind: "sop", content: "", name: "" });
   const [showK, setShowK] = useState(false);
 
   const load = () => {
@@ -35,9 +35,13 @@ export default function DocumentsPage() {
   async function doKnowledge(e: React.FormEvent) {
     e.preventDefault();
     try {
-      await api.post("/api/knowledge", kUpload);
+      await api.post("/api/knowledge", {
+        kind: kUpload.kind,
+        content: kUpload.content,
+        source_ref: kUpload.kind === "criteria" ? kUpload.name.trim() || null : null,
+      });
       setShowK(false);
-      setKUpload({ kind: "sop", content: "" });
+      setKUpload({ kind: "sop", content: "", name: "" });
       load();
       toast("Added to your knowledge layer. Your AI now knows it.");
     } catch (e: any) {
@@ -83,6 +87,7 @@ export default function DocumentsPage() {
           {knowledge.map((k) => (
             <div key={k.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border)", fontSize: 13 }}>
               <span className="pill dim" style={{ marginRight: 8 }}>{k.kind}</span>
+              {k.kind === "criteria" && k.source_ref && <strong style={{ marginRight: 8 }}>{k.source_ref}</strong>}
               <span style={{ color: "var(--text-dim)" }}>{k.preview.slice(0, 110)}…</span>
             </div>
           ))}
@@ -133,9 +138,30 @@ export default function DocumentsPage() {
                   <option value="document">Document</option>
                 </select>
               </div>
+              {kUpload.kind === "criteria" && (
+                <div>
+                  <label htmlFor="knowledge-criteria-name">Criteria name (optional)</label>
+                  <input
+                    id="knowledge-criteria-name"
+                    value={kUpload.name}
+                    maxLength={300}
+                    onChange={(e) => setKUpload({ ...kUpload, name: e.target.value })}
+                  />
+                </div>
+              )}
               <div>
-                <label>Content</label>
-                <textarea rows={10} value={kUpload.content} onChange={(e) => setKUpload({ ...kUpload, content: e.target.value })} required />
+                <label htmlFor="knowledge-content">Content</label>
+                <textarea
+                  id="knowledge-content"
+                  aria-describedby={kUpload.kind === "criteria" ? "knowledge-criteria-help" : undefined}
+                  rows={10}
+                  value={kUpload.content}
+                  onChange={(e) => setKUpload({ ...kUpload, content: e.target.value })}
+                  required
+                />
+                {kUpload.kind === "criteria" && (
+                  <p id="knowledge-criteria-help">Deal reviews can use checklists up to 12,000 characters.</p>
+                )}
               </div>
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                 <button type="button" className="ghost" onClick={() => setShowK(false)}>Cancel</button>

@@ -6,13 +6,34 @@ retrieval, the live pipeline, and the knowledge layer. Prompt caching keeps
 the standing context cheap.
 """
 from typing import Any
+from uuid import UUID
 
 from ..db import q, q1
 from ..role_config import get_role
 from .anthropic_client import complete, ai_available
 from .knowledge import context_block
+from .deal_review import ReviewTarget, review_reply
 
 COO_TOOLS = [
+    {
+        "name": "review_deal",
+        "description": (
+            "Review one identified deal's notes and record, draft a decision brief, and offer to save it. "
+            "Use this for deal review requests. Ask which deal if the target is unclear."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "deal_id": {"type": "string"},
+                "criteria": {
+                    "type": "string",
+                    "maxLength": 4000,
+                    "description": "Criteria the user supplied for this review.",
+                },
+            },
+            "required": ["deal_id"],
+        },
+    },
     {
         "name": "create_task",
         "description": "Create a task, optionally attached to a deal.",
@@ -81,7 +102,9 @@ def _pipeline_context(org_id: str) -> str:
     return "\n".join(lines)
 
 
-def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
+def chat(
+    org_id: str, user_id: str, messages: list[dict], *, review_target: ReviewTarget | None = None,
+) -> dict[str, Any]:
     profile = q1("select * from profiles where org_id = %s and user_id = %s", (org_id, user_id)) or {}
     role = get_role(profile.get("role_key") or "land_investor")
     last_user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
@@ -93,6 +116,8 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         "You are the AI COO inside DealFlow, the operating system this user runs their real estate "
         "business on. You are their operating partner, not support. You answer from the live data below, "
         "you propose concrete writes through tools, and you never invent records or numbers.\n\n"
+        "For a request to review a deal or assess whether it is ready to advance, use review_deal with "
+        "the matching pipeline ID. Ask the user if there is no clear match.\n"
         "Register: calm, direct, operator. No hype. Periods and commas only, never em dashes or en dashes.\n"
         "When the user asks you to do something that changes data, call the matching tool. The UI asks the "
         "user to confirm before anything commits, so propose decisively.\n"
@@ -105,6 +130,11 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         f"LIVE PIPELINE:\n{_pipeline_context(org_id)}\n\n"
         f"ACCOUNT KNOWLEDGE:\n{knowledge}"
     )
+    if review_target:
+        system += (
+            f"\n\nThe current request matched deal ID {review_target.deal_id}. Call review_deal with this ID "
+            "and use the conversation to identify any deal-specific criteria the user provided."
+        )
     result = complete(
         org_id, user_id,
         system=system,
@@ -114,7 +144,18 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         tools=COO_TOOLS,
     )
     proposed = []
+    review = None
     for call in result["tool_calls"]:
+        if call["name"] == "review_deal" and review is None:
+            params = call["input"]
+            try:
+                deal_id = review_target.deal_id if review_target else str(UUID(str(params.get("deal_id", ""))))
+            except ValueError:
+                return {"message": "Which deal should I review? Send me its title from Pipeline.", "proposed_actions": []}
+            criteria = params.get("criteria")
+            if isinstance(criteria, str) and len(criteria) > 4000:
+                return {"message": "Please shorten the deal-specific criteria to 4,000 characters.", "proposed_actions": []}
+            review = review_reply(org_id, user_id, deal_id, criteria if isinstance(criteria, str) else "")
         action_type = TOOL_TO_ACTION.get(call["name"])
         if action_type:
             proposed.append({
@@ -122,6 +163,17 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
                 "label": _action_label(call["name"], call["input"]),
                 "payload": call["input"],
             })
+    if review is not None:
+        if review["proposed_actions"]:
+            review["proposed_actions"].extend(proposed)
+        return review
+    if review_target:
+        reply = review_reply(org_id, user_id, review_target.deal_id)
+        reply["message"] += (
+            "\n\nEarlier chat criteria could not be applied. To include them, send \"Criteria:\" followed by "
+            "your criteria, then repeat the review."
+        )
+        return reply
     text = result["text"]
     if not text and proposed:
         text = "Here is what I propose. Confirm and I will write it."
