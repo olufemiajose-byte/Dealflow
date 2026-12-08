@@ -220,7 +220,7 @@ def run_smoke(
         raise SmokeError(f"/api/auth/me missing org: {me}")
     ok("auth/me", f"org={me['org']['name']}")
 
-    # 6. Onboarding interview (deterministic fallback) + complete + reveal
+    # 6. Onboarding interview (deterministic fallback) + complete (if not onboarded) + reveal
     status, _, raw = _request(
         base_url,
         "POST",
@@ -232,39 +232,41 @@ def run_smoke(
     if not interview.get("message"):
         raise SmokeError(f"interview returned empty message: {interview}")
 
-    status, _, raw = _request(
-        base_url,
-        "POST",
-        "/api/onboarding/complete",
-        token=token,
-        body={
-            "profile": {
-                "role_key": "land_investor",
-                "markets": ["Buncombe County NC"],
-                "goals": {"twelve_month": "Close 12 synthetic smoke deals"},
-                "experience_level": "seasoned",
-                "team_size": "solo",
-                "capital_range": "250k",
-                "bottleneck": "lead qualification",
-                "acquisition_strategy": "direct mail",
-                "exit_strategy": "retail flip",
-                "buy_box": {"counties": ["Buncombe"], "min_acreage": 2, "max_price": 75000},
+    if not me.get("onboarded"):
+        status, _, raw = _request(
+            base_url,
+            "POST",
+            "/api/onboarding/complete",
+            token=token,
+            body={
+                "profile": {
+                    "role_key": "land_investor",
+                    "markets": ["Buncombe County NC"],
+                    "goals": {"twelve_month": "Close 12 synthetic smoke deals"},
+                    "experience_level": "seasoned",
+                    "team_size": "solo",
+                    "capital_range": "250k",
+                    "bottleneck": "lead qualification",
+                    "acquisition_strategy": "direct mail",
+                    "exit_strategy": "retail flip",
+                    "buy_box": {"counties": ["Buncombe"], "min_acreage": 2, "max_price": 75000},
+                },
+                "transcript": [
+                    {"role": "user", "content": "I buy vacant land in Buncombe County NC"},
+                    {"role": "assistant", "content": str(interview["message"])},
+                ],
             },
-            "transcript": [
-                {"role": "user", "content": "I buy vacant land in Buncombe County NC"},
-                {"role": "assistant", "content": str(interview["message"])},
-            ],
-        },
-    )
-    complete = _expect("POST /api/onboarding/complete", status, 200, raw)
-    if not complete.get("ok"):
-        raise SmokeError(f"onboarding/complete failed: {complete}")
+        )
+        complete = _expect("POST /api/onboarding/complete", status, 200, raw)
+        if not complete.get("ok"):
+            raise SmokeError(f"onboarding/complete failed: {complete}")
 
     status, _, raw = _request(base_url, "GET", "/api/onboarding/reveal", token=token)
     reveal = _expect("GET /api/onboarding/reveal", status, 200, raw)
     if not reveal.get("role_label") or not reveal.get("pillar_order"):
         raise SmokeError(f"onboarding/reveal incomplete: {reveal}")
-    ok("onboarding interview + complete + reveal", f"role={reveal['role_label']}")
+    step_label = "onboarding interview + reveal (preserved profile)" if me.get("onboarded") else "onboarding interview + complete + reveal"
+    ok(step_label, f"role={reveal['role_label']}")
 
     # 7. Synthetic business records: contact, property, search, deal, move, task, defects
     status, _, raw = _request(
