@@ -136,8 +136,10 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         max_tokens=1500,
         tools=COO_TOOLS,
     )
+    proposed = []
+    review = None
     for call in result["tool_calls"]:
-        if call["name"] == "review_deal":
+        if call["name"] == "review_deal" and review is None:
             params = call["input"]
             try:
                 deal_id = str(UUID(str(params.get("deal_id", ""))))
@@ -146,9 +148,7 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
             criteria = params.get("criteria")
             if isinstance(criteria, str) and len(criteria) > 4000:
                 return {"message": "Please shorten the deal-specific criteria to 4,000 characters.", "proposed_actions": []}
-            return review_reply(org_id, user_id, deal_id, criteria if isinstance(criteria, str) else "")
-    proposed = []
-    for call in result["tool_calls"]:
+            review = review_reply(org_id, user_id, deal_id, criteria if isinstance(criteria, str) else "")
         action_type = TOOL_TO_ACTION.get(call["name"])
         if action_type:
             proposed.append({
@@ -156,6 +156,10 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
                 "label": _action_label(call["name"], call["input"]),
                 "payload": call["input"],
             })
+    if review is not None:
+        if review["proposed_actions"]:
+            review["proposed_actions"].extend(proposed)
+        return review
     text = result["text"]
     if not text and proposed:
         text = "Here is what I propose. Confirm and I will write it."

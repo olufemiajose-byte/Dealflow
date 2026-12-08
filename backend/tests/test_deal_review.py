@@ -115,7 +115,10 @@ def test_chat_routes_review_requests_from_model_to_the_skill(client, review_acco
         assert any(tool["name"] == "review_deal" for tool in tools)
         return {
             "text": "",
-            "tool_calls": [{"name": "review_deal", "input": {"deal_id": deal_id, "criteria": criteria}}],
+            "tool_calls": [
+                {"name": "review_deal", "input": {"deal_id": deal_id, "criteria": criteria}},
+                {"name": "create_task", "input": {"deal_id": deal_id, "title": "Follow up on permit"}},
+            ],
         }
 
     def draft(*args, messages, **kwargs):
@@ -130,7 +133,10 @@ def test_chat_routes_review_requests_from_model_to_the_skill(client, review_acco
     reply = client.post("/api/ai/chat", headers=headers, json=body).json()
     assert "Hold for permit confirmation. [Note 1]" in reply["message"]
     assert "Review criteria" in reply["sources"]
-    assert reply["proposed_actions"][0]["payload"]["deal_id"] == deal_id
+    save, task = reply["proposed_actions"]
+    assert save["payload"]["deal_id"] == deal_id
+    assert task["type"] == "create_task"
+    assert task["payload"]["title"] == "Follow up on permit"
     other_firm = client.post("/api/ai/chat", headers=accounts[1][2], json=body).json()
     assert other_firm["proposed_actions"] == []
     assert "couldn't find that deal" in other_firm["message"]
