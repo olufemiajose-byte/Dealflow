@@ -9,7 +9,7 @@ from ..db import q, q1
 from ..schemas import ChatIn, ExecuteActionIn, UnderwriteIn
 from ..services.actions import execute_action
 from ..services.coo import chat as coo_chat
-from ..services.deal_review import list_review_criteria, review_deal
+from ..services.deal_review import chat_review_by_title, list_review_criteria, review_deal
 from ..services.land_engine import county_research
 from ..services.underwriter import underwrite_deal
 
@@ -20,6 +20,11 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 def chat(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
     if not body.messages:
         raise HTTPException(422, "Send at least one message")
+    latest = body.messages[-1]
+    if latest.get("role") == "user" and isinstance(latest.get("content"), str):
+        review = chat_review_by_title(user.org_id, user.id, latest["content"])
+        if review is not None:
+            return review
     return coo_chat(user.org_id, user.id, body.messages)
 
 
@@ -48,7 +53,7 @@ class DealReviewIn(BaseModel):
 
 @router.post("/skills/deal-review")
 def deal_review(body: DealReviewIn, user: CurrentUser = Depends(get_current_user)):
-    return review_deal(user, str(body.deal_id), body.criteria, body.criteria_id)
+    return review_deal(user.org_id, user.id, str(body.deal_id), body.criteria, body.criteria_id)
 
 
 @router.get("/skills/deal-review/criteria")

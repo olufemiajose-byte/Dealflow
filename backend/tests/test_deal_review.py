@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from backend.app.auth import issue_token
 from backend.app.config import get_settings
 from backend.app.routes import ai, documents, knowledge
-from backend.app.services import deal_review
+from backend.app.services import coo, deal_review
 
 
 NOTE = "Permit confirmation is pending. Require occupancy ≥ 90% before closing."
@@ -65,6 +65,75 @@ def client():
     app.include_router(knowledge.router)
     with TestClient(app) as client:
         yield client
+
+
+def test_chat_reviews_named_deal_without_a_checklist_and_proposes_save(client, review_accounts, monkeypatch):
+    accounts, deal_id, _, db = review_accounts
+    org_id, owner_id, headers = accounts[0]
+    monkeypatch.setattr(deal_review, "ai_available", lambda: False)
+    monkeypatch.setattr(deal_review, "complete", lambda *args, **kwargs: {"text": ""})
+    db.execute(
+        "insert into deals (org_id, owner_user_id, title) values (%s, %s, 'Riverside East'), (%s, %s, 'Riverside West')",
+        (org_id, owner_id, org_id, owner_id),
+    )
+    body = {"messages": [{"role": "user", "content": "Review Riverside"}]}
+
+    ambiguous = client.post("/api/ai/chat", headers=headers, json={
+        "messages": [{"role": "user", "content": "Review side"}],
+    }).json()
+    assert "multiple matches" in ambiguous["message"]
+    assert ambiguous["proposed_actions"] == []
+    other_firm = client.post("/api/ai/chat", headers=accounts[1][2], json=body).json()
+    assert other_firm["proposed_actions"] == []
+    assert NOTE not in other_firm["message"]
+
+    reply = client.post("/api/ai/chat", headers=headers, json=body)
+    assert reply.status_code == 200
+    result = reply.json()
+    assert "Deal record summary · Riverside" in result["message"]
+    assert NOTE in result["message"]
+    assert result["sources"] == ["Deal record", "Note 1"]
+    action, = result["proposed_actions"]
+    assert action["payload"]["deal_id"] == deal_id
+    assert db.execute("select id from documents where deal_id = %s", (deal_id,)).fetchone() is None
+
+    saved = client.post("/api/ai/execute", headers=headers, json={"action": action})
+    assert saved.status_code == 200
+    document_id = saved.json()["document"]["id"]
+    doc_body, = db.execute("select body from documents where id = %s", (document_id,)).fetchone()
+    assert "## Source records" in doc_body
+    assert NOTE in doc_body
+
+
+def test_chat_routes_review_requests_from_model_to_the_skill(client, review_accounts, monkeypatch):
+    accounts, deal_id, _, _ = review_accounts
+    headers = accounts[0][2]
+    criteria = "Confirm permit status before closing."
+    monkeypatch.setattr(coo, "ai_available", lambda: True)
+
+    def route(*args, tools, **kwargs):
+        assert any(tool["name"] == "review_deal" for tool in tools)
+        return {
+            "text": "",
+            "tool_calls": [{"name": "review_deal", "input": {"deal_id": deal_id, "criteria": criteria}}],
+        }
+
+    def draft(*args, messages, **kwargs):
+        evidence = json.loads(messages[0]["content"])
+        assert evidence["Review criteria"] == criteria
+        assert evidence["Note 1"]["excerpt"] == NOTE
+        return {"text": "Hold for permit confirmation. [Note 1]"}
+
+    monkeypatch.setattr(coo, "complete", route)
+    monkeypatch.setattr(deal_review, "complete", draft)
+    body = {"messages": [{"role": "user", "content": "What needs to happen before Riverside can close?"}]}
+    reply = client.post("/api/ai/chat", headers=headers, json=body).json()
+    assert "Hold for permit confirmation. [Note 1]" in reply["message"]
+    assert "Review criteria" in reply["sources"]
+    assert reply["proposed_actions"][0]["payload"]["deal_id"] == deal_id
+    other_firm = client.post("/api/ai/chat", headers=accounts[1][2], json=body).json()
+    assert other_firm["proposed_actions"] == []
+    assert "couldn't find that deal" in other_firm["message"]
 
 
 def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts, monkeypatch):
@@ -131,7 +200,7 @@ def test_unavailable_model_returns_a_labeled_record_summary(client, review_accou
     assert review["mode"] == "record_summary"
     assert "Confirm permit status" in review["brief"]
     assert "was due" in review["brief"]
-    assert "decision criteria" in review["brief"]
+    assert "Start with the recorded next action and open issues" in review["brief"]
 
 
 def test_review_uses_the_selected_firm_criteria_and_preserves_the_source(client, review_accounts, monkeypatch):
