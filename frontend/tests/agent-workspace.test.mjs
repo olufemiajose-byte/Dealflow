@@ -149,3 +149,125 @@ test("cached chat histories persist across workspace unmount/remount per user/or
   const otherScope = getCachedChatHistories("user-2:org-2");
   assert.equal(otherScope.coo.length, 1);
 });
+
+test("buildToolConnections reflects actual runtime config without fake active providers", async () => {
+  const { buildToolConnections } = await loadTsModule(
+    "src/components/workspaceCatalog.ts",
+    "workspace-catalog-tools",
+  );
+
+  const mockTools = buildToolConnections(
+    { ai_mock: true, datatree_mock: true, mapbox_token: "" },
+    { configured: false, plan: "founder" },
+  );
+  const byId = Object.fromEntries(mockTools.map((t) => [t.id, t]));
+  assert.equal(byId.ai_engine.tone, "fallback");
+  assert.equal(byId.datatree.tone, "fallback");
+  assert.equal(byId.stripe.tone, "unavailable");
+  assert.equal(byId.external_providers.tone, "unavailable");
+  assert.equal(byId.pipeline_crm.tone, "connected");
+
+  const liveTools = buildToolConnections(
+    { ai_mock: false, datatree_mock: false, mapbox_token: "pk.live" },
+    { configured: true, plan: "pro" },
+  );
+  const liveById = Object.fromEntries(liveTools.map((t) => [t.id, t]));
+  assert.equal(liveById.ai_engine.tone, "connected");
+  assert.equal(liveById.datatree.tone, "connected");
+  assert.equal(liveById.stripe.tone, "connected");
+  assert.equal(liveById.map_tiles.tone, "connected");
+  assert.equal(liveById.external_providers.tone, "unavailable");
+});
+
+test("WORKSPACE_SKILLS separates active operator skills from unavailable permit/listing skills", async () => {
+  const { WORKSPACE_SKILLS } = await loadTsModule(
+    "src/components/workspaceCatalog.ts",
+    "workspace-catalog-skills",
+  );
+
+  const active = WORKSPACE_SKILLS.filter((s) => s.availability === "active");
+  const unavailable = WORKSPACE_SKILLS.filter((s) => s.availability === "unavailable");
+
+  assert.ok(active.length >= 4);
+  for (const s of active) {
+    assert.ok(s.prompt || s.route, `Active skill ${s.id} must have a real prompt or route`);
+  }
+
+  assert.ok(unavailable.some((s) => s.id === "permit_entitlement_checks"));
+  assert.ok(unavailable.some((s) => s.id === "listing_mls_syndication"));
+  for (const s of unavailable) {
+    assert.equal(s.prompt, undefined);
+    assert.equal(s.route, undefined);
+    assert.match(s.statusLabel, /Not connected/i);
+  }
+});
+
+test("parseMessageBlocks and formatActionMeta structure assistant replies and write proposals", async () => {
+  const { parseMessageBlocks, parseInlineTokens, formatActionMeta } = await loadTsModule(
+    "src/components/workspaceCatalog.ts",
+    "workspace-catalog-format",
+  );
+
+  const blocks = parseMessageBlocks("## Summary\n- **Cedar Ridge** needs action\n- Check `LOI`\n\nNext step ready.");
+  assert.equal(blocks.length, 3);
+  assert.deepEqual(blocks[0], { type: "heading", text: "Summary" });
+  assert.equal(blocks[1].type, "list");
+  assert.equal(blocks[1].items.length, 2);
+  assert.equal(blocks[2].type, "paragraph");
+
+  const tokens = parseInlineTokens("Confirm **Cedar Ridge** via `set_next_action`");
+  assert.deepEqual(tokens, [
+    { type: "text", value: "Confirm " },
+    { type: "bold", value: "Cedar Ridge" },
+    { type: "text", value: " via " },
+    { type: "code", value: "set_next_action" },
+  ]);
+
+  const meta = formatActionMeta({
+    type: "set_next_action",
+    label: "Set next action on Cedar Ridge 42ac",
+    payload: {
+      deal_id: "deal-1",
+      next_action: "Confirm title clearance with closing attorney",
+      due_in_days: 2,
+    },
+  });
+  assert.equal(meta.badge, "Set Next Action");
+  assert.deepEqual(meta.details, [
+    { key: "Next action", value: "Confirm title clearance with closing attorney" },
+    { key: "Due", value: "In 2 days" },
+  ]);
+});
+
+test("AgentWorkspaceView renders inspector tabs and per-deal COO trigger", async () => {
+  const { AgentWorkspaceView } = await loadTsModule(
+    "src/pages/AgentWorkspace.tsx",
+    "agent-workspace-tabs",
+  );
+
+  const html = renderToStaticMarkup(
+    React.createElement(
+      MemoryRouter,
+      { initialEntries: ["/"] },
+      React.createElement(AgentWorkspaceView, {
+        orgName: "Apex Capital Holdings",
+        roleLabel: "Commercial Operator",
+        dash: {
+          metrics: { pipeline_value: 8250000, new_opportunities_7d: 3 },
+          defects: [{ id: "deal-1", title: "Cedar Ridge 42ac" }],
+          tasks_due: [{ id: "task-1", title: "Approve LOI revision", deal_title: "Cedar Ridge 42ac" }],
+          recent_activity: [],
+        },
+        config: { ai_mock: true, datatree_mock: true },
+        billing: { configured: false, plan: "founder" },
+        onRefresh: () => {},
+      }),
+    ),
+  );
+
+  assert.match(html, /Live Ops/);
+  assert.match(html, /Skills/);
+  assert.match(html, /Tools/);
+  assert.match(html, /Ask COO/);
+  assert.match(html, /Approve LOI revision/);
+});

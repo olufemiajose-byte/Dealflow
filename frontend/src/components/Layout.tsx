@@ -19,6 +19,7 @@ const I = {
   contacts: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z" />,
   documents: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6" />,
   settings: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
+  menu: <path d="M3 6h18M3 12h18M3 18h18" />,
 };
 
 function Icon({ d }: { d: React.ReactNode }) {
@@ -88,66 +89,102 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
+      {navOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setNavOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <aside className={`sidebar${navOpen ? " open" : ""}`}>
-        <div className="logo">Deal<span>Flow</span></div>
-        <div className="logo-sub">{flags.label || "Operating System"}{flags.tier === "light" ? " · Expanding" : ""}</div>
-        <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)} end>
-          <Icon d={I.agent} /> COO Workspace
-        </NavLink>
-        <NavLink to="/dashboard" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
-          <Icon d={I.dash} /> Dashboard
-        </NavLink>
-        {pillarOrder.map((pk) => {
-          const entries = (PILLAR_NAV[pk] || []).filter(visible);
-          if (!entries.length) return null;
-          return (
-            <div key={pk}>
-              <div className="nav-pillar">{(pillars as any)[pk]?.label || pk.replace("_", " ")}</div>
-              {entries.map((e) => (
-                <NavLink
-                  key={e.to}
-                  to={e.to}
-                  onClick={() => setNavOpen(false)}
-                  className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
-                >
-                  <Icon d={e.icon} /> {e.label}
-                </NavLink>
-              ))}
-            </div>
-          );
-        })}
-        <div className="nav-pillar">System</div>
-        <NavLink to="/documents" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
-          <Icon d={I.documents} /> Documents
-        </NavLink>
-        <NavLink to="/settings" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
-          <Icon d={I.settings} /> Settings
-        </NavLink>
-        <div className="theme-toggle">
-          <button className={theme === "light" ? "on" : ""} onClick={() => pickTheme("light")}>Light</button>
-          <button className={theme === "dark" ? "on" : ""} onClick={() => pickTheme("dark")}>Dark</button>
+        <div className="side-brand">
+          <div className="logo">Deal<span>Flow</span></div>
+          <div className="logo-sub">{flags.label || "Operating System"}{flags.tier === "light" ? " · Expanding" : ""}</div>
         </div>
-        <div className="side-user">
-          <div className="avatar">{initials}</div>
-          <div style={{ overflow: "hidden" }}>
-            <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user?.full_name}</div>
-            <div style={{ fontSize: 11.5, color: "var(--text-faint)", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{org?.name}</div>
+
+        <div className="side-nav-scroll">
+          <div className="nav-pillar">Agent</div>
+          <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)} end>
+            <Icon d={I.agent} /> COO Workspace
+          </NavLink>
+          <NavLink to="/dashboard" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.dash} /> Dashboard
+          </NavLink>
+          {pillarOrder.map((pk) => {
+            const entries = (PILLAR_NAV[pk] || []).filter(visible);
+            if (!entries.length) return null;
+            return (
+              <div key={pk}>
+                <div className="nav-pillar">{(pillars as any)[pk]?.label || pk.replace("_", " ")}</div>
+                {entries.map((e) => (
+                  <NavLink
+                    key={e.to}
+                    to={e.to}
+                    onClick={() => setNavOpen(false)}
+                    className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}
+                  >
+                    <Icon d={e.icon} /> {e.label}
+                  </NavLink>
+                ))}
+              </div>
+            );
+          })}
+          <div className="nav-pillar">System</div>
+          <NavLink to="/documents" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.documents} /> Documents
+          </NavLink>
+          <NavLink to="/settings" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.settings} /> Settings
+          </NavLink>
+        </div>
+
+        <div className="side-foot">
+          <div className="theme-toggle">
+            <button type="button" className={theme === "light" ? "on" : ""} onClick={() => pickTheme("light")}>Light</button>
+            <button type="button" className={theme === "dark" ? "on" : ""} onClick={() => pickTheme("dark")}>Dark</button>
           </div>
-          <button className="ghost small" style={{ marginLeft: "auto" }} onClick={logout} title="Sign out">Exit</button>
+          <div className="side-user">
+            <div className="avatar">{initials}</div>
+            <div style={{ overflow: "hidden" }}>
+              <div style={{ fontSize: 13, fontWeight: 600, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{user?.full_name}</div>
+              <div style={{ fontSize: 11.5, color: "var(--side-dim)", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>{org?.name}</div>
+            </div>
+            <button type="button" className="ghost small" style={{ marginLeft: "auto" }} onClick={logout} title="Sign out">Exit</button>
+          </div>
         </div>
       </aside>
 
-      <main className="main">
-        <div className="main-narrow">
-          <Outlet />
+      <div className="app-content">
+        <div className="mobile-topbar">
+          <button
+            type="button"
+            className="ghost small mobile-menu-btn"
+            aria-label="Open navigation"
+            onClick={() => setNavOpen(true)}
+          >
+            <Icon d={I.menu} />
+          </button>
+          <div className="mobile-brand">Deal<span>Flow</span></div>
+          <span className="mobile-role">{flags.label || "Operating System"}</span>
         </div>
-      </main>
+
+        <main className={`main${isAgentHome ? " main-workspace" : ""}`}>
+          {isAgentHome ? (
+            <Outlet />
+          ) : (
+            <div className="main-narrow">
+              <Outlet />
+            </div>
+          )}
+        </main>
+      </div>
 
       {!isAgentHome && (
         chatOpen ? (
           <Chat onClose={() => setChatOpen(false)} />
         ) : (
-          <button className="primary coo-fab" onClick={() => setChatOpen(true)}>
+          <button type="button" className="primary coo-fab" onClick={() => setChatOpen(true)}>
             Ask your COO
           </button>
         )
