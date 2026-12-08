@@ -151,8 +151,16 @@ def test_review_uses_the_selected_firm_criteria_and_preserves_the_source(client,
     other_org_id = add_knowledge("criteria", "Other firm's criteria", accounts[1][2])
     document_id = add_knowledge("document", "Other knowledge in the same firm")
     oversized_id = add_knowledge("criteria", "x" * (deal_review.MAX_SAVED_CRITERIA_LENGTH + 1))
+    blank_id = add_knowledge("criteria", " \t\n")
     path = "/api/ai/skills/deal-review"
     body = {"deal_id": deal_id, "criteria": deal_specific_text}
+
+    assert client.get(f"{path}/criteria").status_code == 401
+    options = client.get(f"{path}/criteria", headers=headers)
+    assert options.status_code == 200
+    assert [option["id"] for option in options.json()] == [criteria_id]
+    knowledge_items = client.get("/api/knowledge?kind=criteria", headers=headers).json()
+    assert {item["id"] for item in knowledge_items} == {criteria_id, oversized_id, blank_id}
 
     def draft(org, user, *, system, messages, max_tokens):
         context = json.loads(messages[0]["content"])

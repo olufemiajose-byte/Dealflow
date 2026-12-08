@@ -150,8 +150,18 @@ export default function DocumentsPage() {
                 </div>
               )}
               <div>
-                <label>Content</label>
-                <textarea rows={10} value={kUpload.content} onChange={(e) => setKUpload({ ...kUpload, content: e.target.value })} required />
+                <label htmlFor="knowledge-content">Content</label>
+                <textarea
+                  id="knowledge-content"
+                  aria-describedby={kUpload.kind === "criteria" ? "knowledge-criteria-help" : undefined}
+                  rows={10}
+                  value={kUpload.content}
+                  onChange={(e) => setKUpload({ ...kUpload, content: e.target.value })}
+                  required
+                />
+                {kUpload.kind === "criteria" && (
+                  <p id="knowledge-criteria-help">Deal reviews can use checklists up to 12,000 characters.</p>
+                )}
               </div>
               <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
                 <button type="button" className="ghost" onClick={() => setShowK(false)}>Cancel</button>

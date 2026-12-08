@@ -26,6 +26,20 @@ Do not supply outside data, invent a date, or claim you changed anything."""
 MAX_SAVED_CRITERIA_LENGTH = 12000
 
 
+def list_review_criteria(org_id: str) -> list[dict]:
+    return q(
+        """
+        select id, left(content, 400) as preview, source_ref
+        from knowledge_items
+        where org_id = %s and kind = 'criteria'
+          and char_length(content) <= %s and content ~ '[^[:space:]]'
+        order by created_at desc, id
+        limit 200
+        """,
+        (org_id, MAX_SAVED_CRITERIA_LENGTH),
+    )
+
+
 def review_deal(user: CurrentUser, deal_id: str, criteria: str, criteria_id: UUID | None = None) -> dict:
     deal = q1(
         """

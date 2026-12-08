@@ -9,7 +9,7 @@ from ..db import q, q1
 from ..schemas import ChatIn, ExecuteActionIn, UnderwriteIn
 from ..services.actions import execute_action
 from ..services.coo import chat as coo_chat
-from ..services.deal_review import review_deal
+from ..services.deal_review import list_review_criteria, review_deal
 from ..services.land_engine import county_research
 from ..services.underwriter import underwrite_deal
 
@@ -49,6 +49,11 @@ class DealReviewIn(BaseModel):
 @router.post("/skills/deal-review")
 def deal_review(body: DealReviewIn, user: CurrentUser = Depends(get_current_user)):
     return review_deal(user, str(body.deal_id), body.criteria, body.criteria_id)
+
+
+@router.get("/skills/deal-review/criteria")
+def deal_review_criteria(user: CurrentUser = Depends(get_current_user)):
+    return list_review_criteria(user.org_id)
 
 
 @router.post("/underwrite")

@@ -35,7 +35,7 @@ export default function DealReview({ dealId, dealTitle, onSaved }: DealReviewPro
 
   useEffect(() => {
     let active = true;
-    api.get("/api/knowledge?kind=criteria").then((items) => {
+    api.get("/api/ai/skills/deal-review/criteria").then((items) => {
       if (active) setCriteriaOptions(items);
     }).catch(() => {
       if (active) setCriteriaLoadFailed(true);
