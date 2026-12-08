@@ -180,6 +180,21 @@ def test_attribution_mismatch_and_insufficient_data():
     assert zero_views["funnel_stage"] == "insufficient_data"
 
 
+def test_mismatched_comparables_excluded_from_history_baseline():
+    payload = _base_250_22_payload(
+        comparable_history=[
+            {"listing_id": "bad-comp", "views": 10, "saves": 50, "inquiries": 20, "window_days": 14},
+            {"listing_id": "good-comp", "views": 250, "saves": 20, "inquiries": 4, "window_days": 14},
+        ]
+    )
+    result = run_listing_conversion_skill("org-a", payload)
+
+    hist = result["benchmark"]["comparable_history"]
+    assert hist["comparable_count"] == 1
+    assert hist["save_rate"] == 0.08
+    assert hist["inquiry_per_view_rate"] == 0.016
+
+
 def test_validation_rejects_inverted_window_and_bad_inquiry_breakdown():
     with pytest.raises(ValidationError):
         ListingConversionRequest.model_validate(

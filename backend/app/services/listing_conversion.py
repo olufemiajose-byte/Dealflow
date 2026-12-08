@@ -162,7 +162,10 @@ def _compute_history_baseline(
     views: int,
     saves: int,
 ) -> Optional[dict[str, Any]]:
-    valid = [c for c in comparables if c.views > 0]
+    valid = [
+        c for c in comparables
+        if c.views > 0 and c.saves <= c.views and c.inquiries <= c.views
+    ]
     if not valid:
         return None
     total_views = sum(c.views for c in valid)
