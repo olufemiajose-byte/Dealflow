@@ -10,6 +10,7 @@ database is reachable.
 import os
 import uuid
 import json
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import pytest
 
@@ -17,7 +18,20 @@ psycopg = pytest.importorskip("psycopg")
 
 DB_URL = os.environ.get("DATABASE_URL", "postgresql://dealflow:dealflow@localhost:5432/dealflow")
 PROBE_ROLE = "rls_probe"
-PROBE_URL = DB_URL.rsplit("/", 1)[0].replace("//dealflow:dealflow@", f"//{PROBE_ROLE}:probe@") + "/" + DB_URL.rsplit("/", 1)[1]
+PROBE_PASSWORD = "probe"
+
+
+def _build_probe_url(db_url: str, role: str = PROBE_ROLE, password: str = PROBE_PASSWORD) -> str:
+    parts = urlsplit(db_url)
+    host = parts.hostname or "localhost"
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    port = f":{parts.port}" if parts.port else ""
+    netloc = f"{quote(role, safe='')}:{quote(password, safe='')}@{host}{port}"
+    return urlunsplit((parts.scheme, netloc, parts.path, parts.query, parts.fragment))
+
+
+PROBE_URL = _build_probe_url(DB_URL)
 
 
 def _admin():
@@ -124,3 +138,10 @@ def test_no_claims_sees_nothing(tenants):
     with conn:
         assert conn.execute("select count(*) from deals").fetchone()[0] == 0
         assert conn.execute("select count(*) from organizations").fetchone()[0] == 0
+
+
+def test_build_probe_url_preserves_host_port_and_query():
+    url = _build_probe_url(
+        "postgresql://staging_admin:secret123@db.example.supabase.co:6543/postgres?sslmode=require"
+    )
+    assert url == "postgresql://rls_probe:probe@db.example.supabase.co:6543/postgres?sslmode=require"
