@@ -10,16 +10,86 @@ import {
   ChatHistories,
   ChatMessage,
   ChatMode,
+  CHAT_INTROS,
   getCachedChatHistories,
   OperatorStarter,
   setCachedChatHistories,
 } from "./chatHelpers";
+import {
+  formatActionMeta,
+  parseInlineTokens,
+  parseMessageBlocks,
+} from "./workspaceCatalog";
+
+export interface ExternalPrompt {
+  id: number;
+  text: string;
+  mode: ChatMode;
+}
 
 interface ChatProps {
   onClose?: () => void;
   variant?: "drawer" | "workspace";
   starters?: OperatorStarter[];
   onActionExecuted?: () => void;
+  orgName?: string;
+  roleLabel?: string;
+  externalPrompt?: ExternalPrompt | null;
+  onExternalPromptHandled?: () => void;
+}
+
+const STARTER_ICONS: Record<string, React.ReactNode> = {
+  stalled_decisions: (
+    <path d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+  ),
+  propose_next_step: (
+    <path d="M5 12h14M13 5l7 7-7 7" />
+  ),
+  draft_decision_brief: (
+    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h4" />
+  ),
+};
+
+function renderInline(text: string) {
+  return parseInlineTokens(text).map((tok, idx) => {
+    if (tok.type === "bold") return <strong key={idx}>{tok.value}</strong>;
+    if (tok.type === "code") return <code key={idx} className="msg-code">{tok.value}</code>;
+    return <span key={idx}>{tok.value}</span>;
+  });
+}
+
+function MessageContent({ content }: { content: string }) {
+  const blocks = parseMessageBlocks(content);
+  if (blocks.length === 0) return <>{content}</>;
+
+  return (
+    <div className="msg-prose">
+      {blocks.map((block, idx) => {
+        if (block.type === "heading") {
+          return (
+            <div key={idx} className="msg-heading">
+              {renderInline(block.text)}
+            </div>
+          );
+        }
+        if (block.type === "list") {
+          const Tag = block.ordered ? "ol" : "ul";
+          return (
+            <Tag key={idx} className="msg-list">
+              {block.items.map((item, j) => (
+                <li key={j}>{renderInline(item)}</li>
+              ))}
+            </Tag>
+          );
+        }
+        return (
+          <p key={idx} className="msg-para">
+            {renderInline(block.text)}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function Chat({
@@ -27,10 +97,15 @@ export default function Chat({
   variant = "drawer",
   starters,
   onActionExecuted,
+  orgName,
+  roleLabel,
+  externalPrompt,
+  onExternalPromptHandled,
 }: ChatProps) {
   const session = useSession();
   const toast = session?.toast || (() => {});
   const flags = session?.flags || {};
+  const config = session?.config || {};
   const scopeKey = `${session?.user?.id || "anon"}:${session?.org?.id || "anon"}`;
   const [mode, setMode] = useState<ChatMode>("coo");
   const [histories, setHistories] = useState<ChatHistories>(() =>
@@ -38,13 +113,17 @@ export default function Chat({
   );
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [executingKey, setExecutingKey] = useState<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  const lastHandledPromptId = useRef<number | null>(null);
 
   useEffect(() => {
     setHistories(getCachedChatHistories(scopeKey));
   }, [scopeKey]);
 
   const msgs = histories[mode];
+  const hasConversation = msgs.some((m) => !m.isIntro);
+
   const setMsgs = (targetMode: ChatMode, fn: (cur: ChatMessage[]) => ChatMessage[]) =>
     setHistories((h) => {
       const updated: ChatHistories = { ...h, [targetMode]: fn(h[targetMode]) };
@@ -54,9 +133,9 @@ export default function Chat({
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ behavior: "smooth" });
-  }, [histories, mode]);
+  }, [histories, mode, busy]);
 
-  async function sendPrompt(rawText: string, targetMode: "coo" | "coach" = mode) {
+  async function sendPrompt(rawText: string, targetMode: ChatMode = mode) {
     const text = rawText.trim();
     if (!text || busy) return;
     if (targetMode !== mode) {
@@ -92,12 +171,27 @@ export default function Chat({
     setBusy(false);
   }
 
+  useEffect(() => {
+    if (!externalPrompt || externalPrompt.id === lastHandledPromptId.current) return;
+    lastHandledPromptId.current = externalPrompt.id;
+    void sendPrompt(externalPrompt.text, externalPrompt.mode);
+    onExternalPromptHandled?.();
+  }, [externalPrompt]);
+
   function send() {
     void sendPrompt(input, mode);
   }
 
+  function resetThread() {
+    if (busy) return;
+    setMsgs(mode, () => [{ role: "assistant", content: CHAT_INTROS[mode], isIntro: true }]);
+  }
+
   async function confirm(action: ChatAction, msgIdx: number, actionIdx: number) {
     const targetMode = mode;
+    const key = `${msgIdx}:${actionIdx}`;
+    if (executingKey) return;
+    setExecutingKey(key);
     try {
       await api.post("/api/ai/execute", { action });
       toast("Done. Written and logged.");
@@ -116,120 +210,309 @@ export default function Chat({
     } catch (e: any) {
       toast(`Failed: ${e.message}`);
     }
+    setExecutingKey(null);
   }
 
-  const containerClass = variant === "workspace" ? "chat-workspace card" : "chat-drawer";
+  const isWorkspace = variant === "workspace";
+  const hasConfig = Object.keys(config).length > 0;
+  const aiStatusTone = !hasConfig ? "dim" : config.ai_mock ? "amber" : "emerald";
+  const aiStatusLabel = !hasConfig
+    ? "Operator chat"
+    : config.ai_mock
+      ? "Grounded local mode"
+      : "Live AI connected";
+
+  const resolvedRole = roleLabel || flags.label || "Real Estate Operator";
+  const resolvedOrg = orgName || session?.org?.name || "";
 
   return (
-    <div className={containerClass}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          padding: "12px 14px",
-          borderBottom: "1px solid var(--border)",
-          gap: 8,
-        }}
-      >
-        <div className="segmented">
-          <button className={mode === "coo" ? "on" : ""} onClick={() => setMode("coo")}>
+    <div className={isWorkspace ? "ws-chat" : "chat-drawer"}>
+      <div className="ws-chat-bar">
+        <div className="segmented" role="tablist" aria-label="Assistant mode">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "coo"}
+            className={mode === "coo" ? "on" : ""}
+            onClick={() => setMode("coo")}
+          >
             Your COO
           </button>
-          <button className={mode === "coach" ? "on" : ""} onClick={() => setMode("coach")}>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "coach"}
+            className={mode === "coach" ? "on" : ""}
+            onClick={() => setMode("coach")}
+          >
             Coach
           </button>
         </div>
-        {onClose ? (
-          <button className="ghost small" onClick={onClose}>
-            Close
-          </button>
-        ) : (
-          <span className="pill dim">Authenticated operator chat</span>
-        )}
+
+        <div className="ws-chat-bar-right">
+          <span className={`status-chip ${aiStatusTone}`}>
+            <span className="status-dot" aria-hidden="true" />
+            {aiStatusLabel}
+          </span>
+          {hasConversation && (
+            <button
+              type="button"
+              className="ghost small"
+              onClick={resetThread}
+              disabled={busy}
+              title="Clear current view and start a fresh thread"
+            >
+              New thread
+            </button>
+          )}
+          {onClose && (
+            <button type="button" className="ghost small" onClick={onClose}>
+              Close
+            </button>
+          )}
+        </div>
       </div>
 
       {mode === "coach" && (
-        <div
-          style={{
-            padding: "8px 14px",
-            fontSize: 11.5,
-            color: "var(--text-faint)",
-            borderBottom: "1px solid var(--border)",
-          }}
-        >
-          Best practices for {flags.label || "your identity"}, plus your uploaded SOPs. The Coach teaches; it never touches your data.
+        <div className="ws-coach-banner">
+          Best practices for <strong>{resolvedRole}</strong> plus your uploaded SOPs. Coach teaches and never writes to pipeline records.
         </div>
       )}
 
-      {mode === "coo" && starters && starters.length > 0 && (
-        <div className="starter-strip">
-          {starters.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              className="starter-card"
-              disabled={busy}
-              onClick={() => void sendPrompt(s.prompt, "coo")}
-            >
-              <span className="starter-title">{s.label}</span>
-              <span className="starter-desc">{s.description}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      <div className={isWorkspace ? "ws-stream" : "chat-msgs"}>
+        {isWorkspace && !hasConversation ? (
+          <div className="ws-welcome">
+            <div className="ws-welcome-badge">
+              <span className="ws-agent-mark" aria-hidden="true">
+                {mode === "coo" ? "COO" : "COACH"}
+              </span>
+              <span>
+                {resolvedOrg ? `${resolvedOrg} · ` : ""}
+                {resolvedRole}
+              </span>
+            </div>
+            <h2 className="ws-welcome-title">
+              {mode === "coo"
+                ? "What should we move forward?"
+                : "Ask your operating Coach"}
+            </h2>
+            <p className="ws-welcome-sub">
+              {mode === "coo"
+                ? "Grounded in live pipeline records. Every write is proposed for your confirmation and logged in DealFlow."
+                : "Trained on role playbooks and your uploaded SOPs for offer math, follow-up cadence, due diligence, and disposition."}
+            </p>
 
-      <div className="chat-msgs">
-        {msgs.map((m, i) => (
-          <div key={i} className={`msg ${m.role}`}>
-            {m.content}
-            {m.sources && m.sources.length > 0 && (
-              <div style={{ marginTop: 8, display: "flex", gap: 5, flexWrap: "wrap" }}>
-                {m.sources.map((s, j) => (
-                  <span key={j} className="pill dim">
-                    {s}
-                  </span>
-                ))}
-              </div>
-            )}
-            {m.actions && m.actions.length > 0 && (
-              <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-                {m.actions.map((a, j) => (
-                  <button key={j} className="primary small" onClick={() => void confirm(a, i, j)}>
-                    Confirm: {a.label}
+            {mode === "coo" && starters && starters.length > 0 && (
+              <div className="ws-starter-grid">
+                {starters.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className="ws-starter-card"
+                    disabled={busy}
+                    onClick={() => void sendPrompt(s.prompt, "coo")}
+                  >
+                    <div className="ws-starter-top">
+                      <span className="ws-starter-icon" aria-hidden="true">
+                        <svg
+                          width="15"
+                          height="15"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          {STARTER_ICONS[s.id] || <circle cx="12" cy="12" r="9" />}
+                        </svg>
+                      </span>
+                      <span className="ws-starter-title">{s.label}</span>
+                    </div>
+                    <span className="ws-starter-desc">{s.description}</span>
                   </button>
                 ))}
               </div>
             )}
-            {m.completedActions && m.completedActions.length > 0 && (
-              <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
-                {m.completedActions.map((label, j) => (
-                  <span key={j} className="pill">
-                    Confirmed and logged: {label}
+          </div>
+        ) : (
+          <div className={isWorkspace ? "ws-thread" : "ws-thread-compact"}>
+            {msgs.map((m, i) => (
+              <div
+                key={i}
+                className={`ws-turn ${m.role}${m.isError ? " is-error" : ""}`}
+              >
+                <div className="ws-turn-head">
+                  <span className={`ws-turn-avatar ${m.role}`}>
+                    {m.role === "user" ? "You" : mode === "coo" ? "COO" : "Coach"}
                   </span>
-                ))}
+                  <span className="ws-turn-meta">
+                    {m.role === "user"
+                      ? "Operator"
+                      : mode === "coo"
+                        ? "DealFlow COO"
+                        : "Operating Coach"}
+                  </span>
+                </div>
+
+                <div className="ws-turn-body">
+                  {m.role === "assistant" ? (
+                    <MessageContent content={m.content} />
+                  ) : (
+                    <div className="msg-user-text">{m.content}</div>
+                  )}
+
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="ws-sources">
+                      {m.sources.map((s, j) => (
+                        <span key={j} className="pill dim">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {m.actions && m.actions.length > 0 && (
+                    <div className="ws-actions-list">
+                      {m.actions.map((a, j) => {
+                        const meta = formatActionMeta(a);
+                        const isRunning = executingKey === `${i}:${j}`;
+                        return (
+                          <div key={j} className="action-card">
+                            <div className="action-card-head">
+                              <span className="action-type-badge">{meta.badge}</span>
+                              <span className="action-card-hint">Requires confirmation</span>
+                            </div>
+                            <div className="action-card-title">{a.label}</div>
+                            {meta.details.length > 0 && (
+                              <div className="action-card-details">
+                                {meta.details.map((d, k) => (
+                                  <div key={k} className="action-detail-row">
+                                    <span className="action-detail-key">{d.key}</span>
+                                    <span className="action-detail-val">{d.value}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            <div className="action-card-foot">
+                              <button
+                                type="button"
+                                className="primary small"
+                                disabled={Boolean(executingKey)}
+                                onClick={() => void confirm(a, i, j)}
+                              >
+                                {isRunning ? "Writing & logging…" : `Confirm: ${a.label}`}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {m.completedActions && m.completedActions.length > 0 && (
+                    <div className="ws-receipts">
+                      {m.completedActions.map((label, j) => (
+                        <div key={j} className="action-receipt">
+                          <svg
+                            width="13"
+                            height="13"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M20 6L9 17l-5-5" />
+                          </svg>
+                          <span>Confirmed and logged: {label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {busy && (
+              <div className="ws-turn assistant">
+                <div className="ws-turn-head">
+                  <span className="ws-turn-avatar assistant">
+                    {mode === "coo" ? "COO" : "Coach"}
+                  </span>
+                  <span className="ws-turn-meta">
+                    {mode === "coo" ? "DealFlow COO" : "Operating Coach"}
+                  </span>
+                </div>
+                <div className="ws-thinking" role="status" aria-live="polite">
+                  <span className="ws-dots" aria-hidden="true">
+                    <span />
+                    <span />
+                    <span />
+                  </span>
+                  <span>
+                    {mode === "coo"
+                      ? "Reviewing live pipeline data…"
+                      : "Consulting playbooks and SOPs…"}
+                  </span>
+                </div>
               </div>
             )}
+            <div ref={bottom} />
           </div>
-        ))}
-        {busy && <div className="msg assistant">Working.</div>}
-        <div ref={bottom} />
+        )}
       </div>
 
-      <div className="chat-input">
-        <input
-          value={input}
-          placeholder={
-            mode === "coo"
-              ? "Ask about stalled deals, next steps, or draft a decision brief"
-              : "Ask how the best operators do it"
-          }
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-        />
-        <button className="primary" onClick={send} disabled={busy}>
-          Send
-        </button>
+      <div className="ws-composer-wrap">
+        <div className="ws-composer">
+          <textarea
+            rows={isWorkspace ? 2 : 1}
+            value={input}
+            aria-label={mode === "coo" ? "Message your COO" : "Message your Coach"}
+            placeholder={
+              mode === "coo"
+                ? "Ask about stalled deals, propose next steps, or draft a decision brief…"
+                : "Ask how top operators handle offer math, follow-up, or due diligence…"
+            }
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          <div className="ws-composer-foot">
+            <span className="ws-composer-hint">
+              {mode === "coo"
+                ? "Enter to send · Shift+Enter for newline · Writes require confirmation"
+                : "Enter to send · Read-only advisory mode"}
+            </span>
+            <button
+              type="button"
+              className="primary small ws-send-btn"
+              onClick={send}
+              disabled={busy || !input.trim()}
+            >
+              <span>Send</span>
+              <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14M12 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
