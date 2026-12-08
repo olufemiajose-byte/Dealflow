@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.auth import issue_token
 from backend.app.config import get_settings
-from backend.app.routes import ai, documents
+from backend.app.routes import ai, documents, knowledge
 from backend.app.services import deal_review
 
 
@@ -62,6 +62,7 @@ def client():
     app = FastAPI()
     app.include_router(ai.router)
     app.include_router(documents.router)
+    app.include_router(knowledge.router)
     with TestClient(app) as client:
         yield client
 
@@ -131,3 +132,45 @@ def test_unavailable_model_returns_a_labeled_record_summary(client, review_accou
     assert "Confirm permit status" in review["brief"]
     assert "was due" in review["brief"]
     assert "decision criteria" in review["brief"]
+
+
+def test_review_uses_the_selected_firm_criteria_and_preserves_the_source(client, review_accounts, monkeypatch):
+    accounts, deal_id, _, _ = review_accounts
+    headers = accounts[0][2]
+    saved_text = "Require occupancy ≥ 90% and an independently verified rent roll."
+    deal_specific_text = "Confirm the permit before committee review."
+
+    def add_knowledge(kind, content, account_headers=headers):
+        response = client.post("/api/knowledge", headers=account_headers, json={
+            "kind": kind, "source_ref": "Acquisition checklist", "content": content,
+        })
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    criteria_id = add_knowledge("criteria", saved_text)
+    other_org_id = add_knowledge("criteria", "Other firm's criteria", accounts[1][2])
+    document_id = add_knowledge("document", "Other knowledge in the same firm")
+    oversized_id = add_knowledge("criteria", "x" * (deal_review.MAX_SAVED_CRITERIA_LENGTH + 1))
+    path = "/api/ai/skills/deal-review"
+    body = {"deal_id": deal_id, "criteria": deal_specific_text}
+
+    def draft(org, user, *, system, messages, max_tokens):
+        context = json.loads(messages[0]["content"])
+        assert context["Saved criteria"] == saved_text
+        assert context["Review criteria"] == deal_specific_text
+        return {"text": ""}
+
+    monkeypatch.setattr(deal_review, "complete", draft)
+    for unavailable_id in (other_org_id, document_id):
+        assert client.post(path, headers=headers, json={**body, "criteria_id": unavailable_id}).status_code == 404
+    assert client.post(path, headers=headers, json={**body, "criteria_id": oversized_id}).status_code == 422
+
+    response = client.post(path, headers=headers, json={**body, "criteria_id": criteria_id})
+    assert response.status_code == 200
+    review = response.json()
+    assert "[Saved criteria] [Review criteria]" in review["brief"]
+    assert f"[Saved criteria] Acquisition checklist (knowledge item {criteria_id})\n{saved_text}" in review["document_body"]
+    assert f"[Review criteria]\n{deal_specific_text}" in review["document_body"]
+    assert {
+        "label": "Saved criteria", "target": "deal-review-saved-criteria", "content": saved_text,
+    } in review["sources"]

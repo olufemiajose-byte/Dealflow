@@ -43,11 +43,12 @@ def execute(body: ExecuteActionIn, user: CurrentUser = Depends(get_current_user)
 class DealReviewIn(BaseModel):
     deal_id: UUID
     criteria: str = Field(default="", max_length=4000)
+    criteria_id: UUID | None = None
 
 
 @router.post("/skills/deal-review")
 def deal_review(body: DealReviewIn, user: CurrentUser = Depends(get_current_user)):
-    return review_deal(user, str(body.deal_id), body.criteria)
+    return review_deal(user, str(body.deal_id), body.criteria, body.criteria_id)
 
 
 @router.post("/underwrite")
