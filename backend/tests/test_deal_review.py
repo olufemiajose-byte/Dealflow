@@ -86,6 +86,15 @@ def test_chat_reviews_named_deal_without_a_checklist_and_proposes_save(client, r
     }).json()
     assert "multiple matches" in ambiguous["message"]
     assert ambiguous["proposed_actions"] == []
+    criteria = "Check the site access plan."
+    clarified = client.post("/api/ai/chat", headers=headers, json={"messages": [
+        {"role": "user", "content": f"Criteria: {criteria}"},
+        {"role": "user", "content": "Review Riverside Flats"},
+        {"role": "assistant", "content": ambiguous["message"]},
+        {"role": "user", "content": "Riverside Flats West"},
+    ]}).json()
+    assert "Deal record summary · Riverside Flats West" in clarified["message"]
+    assert f"[Review criteria]\n{criteria}" in clarified["proposed_actions"][0]["payload"]["body"]
     different_address = client.post("/api/ai/chat", headers=headers, json={
         "messages": [{"role": "user", "content": "Review 12 Main Street"}],
     }).json()
@@ -118,9 +127,11 @@ def test_chat_routes_review_requests_from_model_to_the_skill(client, review_acco
     headers = accounts[0][2]
     criteria = "Confirm permit status before closing."
     monkeypatch.setattr(coo, "ai_available", lambda: True)
+    monkeypatch.setattr(deal_review, "ai_available", lambda: True)
 
-    def route(*args, tools, **kwargs):
+    def route(*args, tools, messages, **kwargs):
         assert any(tool["name"] == "review_deal" for tool in tools)
+        assert messages[0]["content"] == f"Only advance if we can {criteria.lower()}"
         return {
             "text": "",
             "tool_calls": [
@@ -137,7 +148,11 @@ def test_chat_routes_review_requests_from_model_to_the_skill(client, review_acco
 
     monkeypatch.setattr(coo, "complete", route)
     monkeypatch.setattr(deal_review, "complete", draft)
-    body = {"messages": [{"role": "user", "content": "What needs to happen before Riverside can close?"}]}
+    body = {"messages": [
+        {"role": "user", "content": f"Only advance if we can {criteria.lower()}"},
+        {"role": "assistant", "content": "Which deal should I review?"},
+        {"role": "user", "content": "Review Riverside"},
+    ]}
     reply = client.post("/api/ai/chat", headers=headers, json=body).json()
     assert "Hold for permit confirmation. [Note 1]" in reply["message"]
     assert "Review criteria" in reply["sources"]

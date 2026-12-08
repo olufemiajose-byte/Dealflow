@@ -20,11 +20,9 @@ router = APIRouter(prefix="/api/ai", tags=["ai"])
 def chat(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
     if not body.messages:
         raise HTTPException(422, "Send at least one message")
-    latest = body.messages[-1]
-    if latest.get("role") == "user" and isinstance(latest.get("content"), str):
-        review = chat_review_by_title(user.org_id, user.id, latest["content"])
-        if review is not None:
-            return review
+    review = chat_review_by_title(user.org_id, user.id, body.messages)
+    if review is not None:
+        return review
     return coo_chat(user.org_id, user.id, body.messages)
 
 
