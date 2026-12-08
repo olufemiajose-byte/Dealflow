@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from datetime import date
 from typing import Any, Callable, Literal, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -107,7 +108,7 @@ class ConversionTarget(BaseModel):
 
 class ListingConversionRequest(BaseModel):
     listing_id: str = Field(min_length=1, max_length=120)
-    deal_id: Optional[str] = Field(default=None, max_length=64)
+    deal_id: Optional[UUID] = None
     label: Optional[str] = Field(default=None, max_length=240)
     source_system: str = Field(min_length=1, max_length=120)
     window_start: date
@@ -280,9 +281,9 @@ def diagnose_listing_conversion(
     Raises LookupError if request.deal_id is supplied and does not belong to org_id.
     """
     deal_record: Optional[dict[str, Any]] = None
-    if request.deal_id:
+    if request.deal_id is not None:
         lookup = verify_deal_fn or _verify_deal_in_org
-        deal_record = lookup(request.deal_id, org_id)
+        deal_record = lookup(str(request.deal_id), org_id)
         if not deal_record:
             raise LookupError("Deal not found")
 

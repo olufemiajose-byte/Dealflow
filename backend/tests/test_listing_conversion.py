@@ -217,6 +217,9 @@ def test_validation_rejects_inverted_window_and_bad_inquiry_breakdown():
             _base_250_22_payload(metrics={"views": 100, "saves": 10, "inquiries": 1, "calls": 2})
         )
 
+    with pytest.raises(ValidationError):
+        ListingConversionRequest.model_validate(_base_250_22_payload(deal_id="not-a-uuid"))
+
 
 def test_coo_tool_spec_is_valid_for_parent_dispatch():
     assert COO_TOOL_SPEC["name"] == "diagnose_listing_conversion"
@@ -244,8 +247,9 @@ def test_routes_mounted_on_main_app():
 
 
 def test_api_enforces_tenant_isolation_on_deal_id(monkeypatch):
+    deal_a_id = "11111111-1111-1111-1111-111111111111"
     fake_deals = {
-        ("deal-a1", "org-a"): {"id": "deal-a1", "title": "1042 Oak St", "stage": "disposition", "value": 485000},
+        (deal_a_id, "org-a"): {"id": deal_a_id, "title": "1042 Oak St", "stage": "disposition", "value": 485000},
     }
 
     def fake_verify(deal_id: str, org_id: str):
@@ -264,19 +268,26 @@ def test_api_enforces_tenant_isolation_on_deal_id(monkeypatch):
     client = TestClient(app)
     ok_resp = client.post(
         "/api/brokerage/listing-conversion/diagnose",
-        json=_base_250_22_payload(deal_id="deal-a1"),
+        json=_base_250_22_payload(deal_id=deal_a_id),
     )
     assert ok_resp.status_code == 200
     body = ok_resp.json()
     assert body["org_id"] == "org-a"
-    assert body["deal_id"] == "deal-a1"
-    assert body["proposed_actions"][0]["payload"]["deal_id"] == "deal-a1"
+    assert body["deal_id"] == deal_a_id
+    assert body["proposed_actions"][0]["payload"]["deal_id"] == deal_a_id
+
+    # Malformed deal_id returns 422 instead of hitting DB UUID cast (500).
+    bad_id_resp = client.post(
+        "/api/brokerage/listing-conversion/diagnose",
+        json=_base_250_22_payload(deal_id="not-a-uuid"),
+    )
+    assert bad_id_resp.status_code == 422
 
     # Org B cannot reference Org A's deal_id and cannot spoof org_id in request body.
     app.dependency_overrides[get_current_user] = lambda: user_b
     denied_resp = client.post(
         "/api/brokerage/listing-conversion/diagnose",
-        json=_base_250_22_payload(deal_id="deal-a1", org_id="org-a"),
+        json=_base_250_22_payload(deal_id=deal_a_id, org_id="org-a"),
     )
     assert denied_resp.status_code == 404
 
