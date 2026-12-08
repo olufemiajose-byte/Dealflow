@@ -2,6 +2,7 @@
 import json
 import re
 from datetime import date
+from typing import NamedTuple
 from uuid import UUID
 
 from fastapi import HTTPException
@@ -27,8 +28,12 @@ Do not supply outside data, invent a date, or claim you changed anything."""
 MAX_SAVED_CRITERIA_LENGTH = 12000
 
 
-def chat_review_by_title(org_id: str, user_id: str, messages: list[dict]) -> dict | None:
-    """Resolve a short review request without relying on the chat model."""
+class ReviewTarget(NamedTuple):
+    deal_id: str
+
+
+def chat_review_by_title(org_id: str, user_id: str, messages: list[dict]) -> dict | ReviewTarget | None:
+    """Resolve a named deal and run the review or hand its ID to contextual chat."""
     latest = messages[-1]
     if latest.get("role") != "user" or not isinstance(latest.get("content"), str):
         return None
@@ -41,22 +46,15 @@ def chat_review_by_title(org_id: str, user_id: str, messages: list[dict]) -> dic
         return None
     message = user_turns.pop()
     title = _review_title(message)
-    if not title:
-        if not user_turns or not (previous_title := _review_title(user_turns[-1])):
-            return None
-        if len(message) > 300:
-            return None
+    deal = None
+    deals = []
+    if user_turns and len(message) <= 300 and (previous_title := _review_title(user_turns[-1])):
         previous_deals = _find_review_deals(org_id, previous_title)
-        if len(previous_deals) < 2 or _unique_review_deal(previous_deals):
-            return None
-        deal = _unique_review_deal(_find_review_deals(org_id, message))
-        if not deal or not deal["exact"] or not re.search(
-            rf"(?<!\w){re.escape(previous_title)}(?!\w)", deal["title"], re.IGNORECASE,
-        ):
-            return None
-        user_turns.pop()
-        deals = [deal]
-    else:
+        if previous_deals and _unique_review_deal(previous_deals) is None:
+            deal = _unique_review_deal(_find_review_deals(org_id, message, original_title=previous_title))
+            if deal:
+                user_turns.pop()
+    if not deal and title:
         deals = _find_review_deals(org_id, title)
         deal = _unique_review_deal(deals)
 
@@ -64,7 +62,7 @@ def chat_review_by_title(org_id: str, user_id: str, messages: list[dict]) -> dic
         previous_message = user_turns[-1] if user_turns else ""
         criteria_turn = re.fullmatch(r"criteria\s*:\s*(.+)", previous_message, re.IGNORECASE | re.DOTALL)
         if user_turns and not criteria_turn and ai_available():
-            return None
+            return ReviewTarget(str(deal["id"]))
         criteria = criteria_turn[1].strip() if criteria_turn else ""
         if len(criteria) > 4000:
             return {"message": "Please shorten the deal-specific criteria to 4,000 characters.", "proposed_actions": []}
@@ -76,7 +74,7 @@ def chat_review_by_title(org_id: str, user_id: str, messages: list[dict]) -> dic
                        "If the titles are identical, open the deal from Pipeline.",
             "proposed_actions": [],
         }
-    if not ai_available():
+    if title and not ai_available():
         return {
             "message": "I couldn't find that deal in your workspace. Try “Review” followed by its title in Pipeline.",
             "proposed_actions": [],
@@ -89,12 +87,27 @@ def _review_title(message: str) -> str:
     return match[1].strip().strip('"“”').strip() if match else ""
 
 
-def _find_review_deals(org_id: str, title: str) -> list[dict]:
+def _title_fragment(title: str) -> str:
     fragment = re.escape(title.lower())
     if title[0].isalnum():
         fragment = r"\y" + fragment
     if title[-1].isalnum():
         fragment += r"\y"
+    return fragment
+
+
+def _find_review_deals(org_id: str, title: str, original_title: str | None = None) -> list[dict]:
+    if original_title is not None:
+        return q(
+            """
+            select id, title, true as exact
+            from deals
+            where org_id = %s and lower(title) = lower(%s)
+              and (lower(title) = lower(%s) or lower(title) ~ %s)
+            order by id limit 2
+            """,
+            (org_id, title, original_title, _title_fragment(original_title)),
+        )
     return q(
         """
         select id, title, lower(title) = lower(%s) as exact
@@ -102,7 +115,7 @@ def _find_review_deals(org_id: str, title: str) -> list[dict]:
         where org_id = %s and (lower(title) = lower(%s) or lower(title) ~ %s)
         order by exact desc, title, id limit 2
         """,
-        (title, org_id, title, fragment),
+        (title, org_id, title, _title_fragment(title)),
     )
 
 

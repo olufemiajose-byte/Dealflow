@@ -123,15 +123,18 @@ def test_chat_reviews_named_deal_without_a_checklist_and_proposes_save(client, r
 
 
 def test_chat_routes_review_requests_from_model_to_the_skill(client, review_accounts, monkeypatch):
-    accounts, deal_id, _, _ = review_accounts
+    accounts, deal_id, _, db = review_accounts
     headers = accounts[0][2]
+    db.execute("update deals set status = 'won', stage = 'closed_won' where id = %s", (deal_id,))
     criteria = "Confirm permit status before closing."
     monkeypatch.setattr(coo, "ai_available", lambda: True)
     monkeypatch.setattr(deal_review, "ai_available", lambda: True)
 
-    def route(*args, tools, messages, **kwargs):
+    def route(org_id, user_id, *, tools, messages, system, **kwargs):
         assert any(tool["name"] == "review_deal" for tool in tools)
         assert messages[0]["content"] == f"Only advance if we can {criteria.lower()}"
+        if org_id == str(accounts[0][0]):
+            assert f"The current request matched deal ID {deal_id}." in system
         return {
             "text": "",
             "tool_calls": [
@@ -163,6 +166,36 @@ def test_chat_routes_review_requests_from_model_to_the_skill(client, review_acco
     other_firm = client.post("/api/ai/chat", headers=accounts[1][2], json=body).json()
     assert other_firm["proposed_actions"] == []
     assert "couldn't find that deal" in other_firm["message"]
+
+
+@pytest.mark.parametrize(("fragment", "choice", "other_title"), [
+    ("Lot #", "Lot #12", "12"),
+    ("Review Parcel", "Review Parcel 1", "Parcel 1"),
+])
+def test_chat_clarification_keeps_titles_as_written(
+    client, review_accounts, monkeypatch, fragment, choice, other_title,
+):
+    accounts, _, _, db = review_accounts
+    org_id, owner_id, headers = accounts[0]
+    monkeypatch.setattr(deal_review, "ai_available", lambda: False)
+    monkeypatch.setattr(deal_review, "complete", lambda *args, **kwargs: {"text": ""})
+    chosen_id, = db.execute(
+        "insert into deals (org_id, owner_user_id, title) values (%s, %s, %s) returning id",
+        (org_id, owner_id, choice),
+    ).fetchone()
+    db.execute(
+        "insert into deals (org_id, owner_user_id, title) values (%s, %s, %s), (%s, %s, %s)",
+        (org_id, owner_id, f"{fragment} 123", org_id, owner_id, other_title),
+    )
+    request = {"role": "user", "content": f"Review {fragment}"}
+    first = client.post("/api/ai/chat", headers=headers, json={"messages": [request]}).json()
+    assert "multiple matches" in first["message"]
+    reply = client.post("/api/ai/chat", headers=headers, json={"messages": [
+        request,
+        {"role": "assistant", "content": first["message"]},
+        {"role": "user", "content": choice},
+    ]}).json()
+    assert reply["proposed_actions"][0]["payload"]["deal_id"] == str(chosen_id)
 
 
 def test_review_and_save_are_separate_and_tenant_scoped(client, review_accounts, monkeypatch):

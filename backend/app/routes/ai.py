@@ -9,7 +9,7 @@ from ..db import q, q1
 from ..schemas import ChatIn, ExecuteActionIn, UnderwriteIn
 from ..services.actions import execute_action
 from ..services.coo import chat as coo_chat
-from ..services.deal_review import chat_review_by_title, list_review_criteria, review_deal
+from ..services.deal_review import ReviewTarget, chat_review_by_title, list_review_criteria, review_deal
 from ..services.land_engine import county_research
 from ..services.underwriter import underwrite_deal
 
@@ -21,6 +21,8 @@ def chat(body: ChatIn, user: CurrentUser = Depends(get_current_user)):
     if not body.messages:
         raise HTTPException(422, "Send at least one message")
     review = chat_review_by_title(user.org_id, user.id, body.messages)
+    if isinstance(review, ReviewTarget):
+        return coo_chat(user.org_id, user.id, body.messages, review_target=review)
     if review is not None:
         return review
     return coo_chat(user.org_id, user.id, body.messages)
