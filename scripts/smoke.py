@@ -32,6 +32,7 @@ import secrets
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -113,12 +114,21 @@ def _expect(
     return _json(raw) if raw else None
 
 
-def _wait_for_health(base_url: str, proc: subprocess.Popen[bytes], timeout: float = 30.0) -> None:
+def _wait_for_health(
+    base_url: str,
+    proc: subprocess.Popen[bytes],
+    log_file: Any | None = None,
+    timeout: float = 30.0,
+) -> None:
     deadline = time.monotonic() + timeout
     last_err = ""
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            out = proc.stdout.read().decode("utf-8", "replace") if proc.stdout else ""
+            out = ""
+            if log_file is not None:
+                log_file.flush()
+                log_file.seek(0)
+                out = log_file.read().decode("utf-8", "replace")
             raise SmokeError(f"uvicorn exited early (code {proc.returncode}):\n{out[-1500:]}")
         try:
             status, _, raw = _request(base_url, "GET", "/api/health", timeout=2.0)
@@ -455,6 +465,7 @@ def main() -> int:
             return res.returncode
 
     proc: subprocess.Popen[bytes] | None = None
+    log_file: Any | None = None
     try:
         if args.spawn:
             if not os.environ.get("DATABASE_URL"):
@@ -471,14 +482,15 @@ def main() -> int:
             env["TELEPHONY_MOCK"] = "true"
             env["AI_MOCK"] = "true"
             env["CRON_SECRET"] = cron_secret
+            log_file = tempfile.TemporaryFile()
             proc = subprocess.Popen(
                 [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
                 cwd=ROOT / "backend",
                 env=env,
-                stdout=subprocess.PIPE,
+                stdout=log_file,
                 stderr=subprocess.STDOUT,
             )
-            _wait_for_health(base_url, proc)
+            _wait_for_health(base_url, proc, log_file=log_file)
         else:
             base_url = args.base_url
             cron_secret = args.cron_secret
@@ -501,6 +513,8 @@ def main() -> int:
                 proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 proc.kill()
+        if log_file is not None:
+            log_file.close()
 
 
 if __name__ == "__main__":
