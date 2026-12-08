@@ -33,14 +33,19 @@ def chat_review_by_title(org_id: str, user_id: str, message: str) -> dict | None
     title = match[1].strip().strip('"“”').strip() if match else ""
     if not title:
         return None
+    fragment = re.escape(title.lower())
+    if title[0].isalnum():
+        fragment = r"\y" + fragment
+    if title[-1].isalnum():
+        fragment += r"\y"
     deals = q(
         """
         select id, title, lower(title) = lower(%s) as exact
         from deals
-        where org_id = %s and strpos(lower(title), lower(%s)) > 0
+        where org_id = %s and (lower(title) = lower(%s) or lower(title) ~ %s)
         order by exact desc, title, id limit 2
         """,
-        (title, org_id, title),
+        (title, org_id, title, fragment),
     )
     if len(deals) == 1 or (len(deals) == 2 and deals[0]["exact"] and not deals[1]["exact"]):
         return review_reply(org_id, user_id, str(deals[0]["id"]))

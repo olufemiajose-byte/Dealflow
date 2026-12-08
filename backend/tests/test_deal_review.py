@@ -73,16 +73,24 @@ def test_chat_reviews_named_deal_without_a_checklist_and_proposes_save(client, r
     monkeypatch.setattr(deal_review, "ai_available", lambda: False)
     monkeypatch.setattr(deal_review, "complete", lambda *args, **kwargs: {"text": ""})
     db.execute(
-        "insert into deals (org_id, owner_user_id, title) values (%s, %s, 'Riverside East'), (%s, %s, 'Riverside West')",
-        (org_id, owner_id, org_id, owner_id),
+        """
+        insert into deals (org_id, owner_user_id, title)
+        values (%s, %s, 'Riverside Flats East'), (%s, %s, 'Riverside Flats West'), (%s, %s, '112 Main Street')
+        """,
+        (org_id, owner_id, org_id, owner_id, org_id, owner_id),
     )
     body = {"messages": [{"role": "user", "content": "Review Riverside"}]}
 
     ambiguous = client.post("/api/ai/chat", headers=headers, json={
-        "messages": [{"role": "user", "content": "Review side"}],
+        "messages": [{"role": "user", "content": "Review Riverside Flats"}],
     }).json()
     assert "multiple matches" in ambiguous["message"]
     assert ambiguous["proposed_actions"] == []
+    different_address = client.post("/api/ai/chat", headers=headers, json={
+        "messages": [{"role": "user", "content": "Review 12 Main Street"}],
+    }).json()
+    assert "couldn't find that deal" in different_address["message"]
+    assert different_address["proposed_actions"] == []
     other_firm = client.post("/api/ai/chat", headers=accounts[1][2], json=body).json()
     assert other_firm["proposed_actions"] == []
     assert NOTE not in other_firm["message"]
