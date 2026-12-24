@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
+import ProviderLogo from "../components/ProviderLogo";
 import { useSession } from "../store";
 
 const CATEGORIES = ["All", "Finance", "CRM", "Ads", "Analytics", "Comms", "Productivity"];
@@ -147,10 +148,13 @@ export default function Connections() {
       <div className="platform-stack">
         {rows.map((c: any) => (
           <div key={c.id || c.provider} className="platform-row">
-            <div>
-              <strong>{c.display_name}</strong>
-              <p className="page-sub">{c.category} · {(c.auth_modes || []).join(" · ")}</p>
-              <p>{c.detail}</p>
+            <div className="platform-row-main">
+              <ProviderLogo provider={c.provider} badge />
+              <div>
+                <strong>{c.display_name}</strong>
+                <p className="page-sub">{c.category} · {(c.auth_modes || []).join(" · ")}</p>
+                <p>{c.detail}</p>
+              </div>
             </div>
             <div className="platform-actions">
               <span className={`pill ${c.status === "connected" ? "" : "dim"}`}>{String(c.status || "").replace("_", " ")}</span>
@@ -166,9 +170,12 @@ export default function Connections() {
         <div className="drawer-backdrop" onClick={() => setOpen(null)}>
           <aside className="connect-drawer" onClick={(e) => e.stopPropagation()} aria-label={`${open.display_name} connection`}>
             <div className="page-head">
-              <div>
-                <h2>{open.display_name}</h2>
-                <p className="page-sub">{open.category}</p>
+              <div className="connect-drawer-brand">
+                <ProviderLogo provider={open.provider} badge />
+                <div>
+                  <h2>{open.display_name}</h2>
+                  <p className="page-sub">{open.category}</p>
+                </div>
               </div>
               <button className="ghost small" onClick={() => setOpen(null)}>Close</button>
             </div>
@@ -196,8 +203,14 @@ export default function Connections() {
                 Pipedream {open.adapter?.pipedream ? "configured" : "not configured"} · Composio {open.adapter?.composio ? "configured" : "not configured"}
               </p>
               <div className="platform-actions">
-                <button className="small" disabled={busy} onClick={() => startOauth("pipedream")}>Connect via Pipedream</button>
-                <button className="small" disabled={busy} onClick={() => startOauth("composio")}>Connect via Composio</button>
+                <button className="small adapter-btn" disabled={busy} onClick={() => startOauth("pipedream")}>
+                  <ProviderLogo provider="pipedream" size={16} />
+                  Connect via Pipedream
+                </button>
+                <button className="small adapter-btn" disabled={busy} onClick={() => startOauth("composio")}>
+                  <ProviderLogo provider="composio" size={16} />
+                  Connect via Composio
+                </button>
               </div>
               {open.oauth_setup && !open.oauth_setup.ok && (
                 <p className="page-sub">{open.oauth_setup.message} Missing: {(open.oauth_setup.missing_env || []).join(", ")}</p>

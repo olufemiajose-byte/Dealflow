@@ -29,6 +29,31 @@ test("signed-in navigation is Intelligence, Work, Connections, Academy, Network,
   assert.doesNotMatch(layoutSrc, /className="sidebar"/);
 });
 
+test("Connections catalog and drawer render inline provider logos", () => {
+  const connectionsSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Connections.tsx"), "utf8");
+  const logoSrc = fs.readFileSync(path.join(frontendRoot, "src/components/ProviderLogo.tsx"), "utf8");
+  const css = fs.readFileSync(path.join(frontendRoot, "src/theme.css"), "utf8");
+  const providers = [
+    "stripe", "quickbooks", "xero", "whop", "hubspot", "gohighlevel", "close", "salesforce",
+    "meta_ads", "google_ads", "ga4", "posthog", "gmail", "outlook", "slack", "twilio",
+    "google_drive", "notion", "google_calendar", "calendly", "pipedream", "composio",
+  ];
+  assert.match(connectionsSrc, /import ProviderLogo from "\.\.\/components\/ProviderLogo"/);
+  assert.match(connectionsSrc, /<ProviderLogo provider=\{c\.provider\} badge \/>/);
+  assert.match(connectionsSrc, /<ProviderLogo provider=\{open\.provider\} badge \/>/);
+  assert.match(connectionsSrc, /<ProviderLogo provider="pipedream" size=\{16\} \/>/);
+  assert.match(connectionsSrc, /<ProviderLogo provider="composio" size=\{16\} \/>/);
+  for (const id of providers) {
+    assert.match(logoSrc, new RegExp(`["']${id}["']`));
+  }
+  assert.match(logoSrc, /<svg/);
+  assert.doesNotMatch(logoSrc, /https?:\/\//);
+  assert.match(css, /\.provider-logo-badge/);
+  assert.match(css, /width:\s*38px/);
+  assert.match(css, /height:\s*38px/);
+  assert.match(css, /background:\s*#161618/);
+});
+
 test("public funnel routes exist without requiring a session", () => {
   const appSrc = fs.readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
   assert.match(appSrc, /path="\/diagnostic"/);
