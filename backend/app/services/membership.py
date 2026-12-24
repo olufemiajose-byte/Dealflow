@@ -181,7 +181,7 @@ def membership_snapshot(org_id: str) -> dict:
                 else 99,
             ),
         ),
-        "membership_price": {"amount": 1000, "currency": "usd", "interval": "month", "note": "Flagship membership. Checkout is not live until billing is configured."},
+        "membership_price": {"amount": 1000, "currency": "usd", "interval": "month", "note": "Flagship membership. Enrollment checkout activates once Stripe billing keys are configured."},
     }
 
 

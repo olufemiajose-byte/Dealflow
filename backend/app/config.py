@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_price_id_pro: str = ""
+    stripe_membership_price_id: str = ""
 
     # Jobs
     cron_secret: str = ""

@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { SessionProvider } from "./store";
 import "./theme.css";
+import "./funnel.css";
 
 async function boot() {
   try {

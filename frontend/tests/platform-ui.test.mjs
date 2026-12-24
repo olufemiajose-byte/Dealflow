@@ -67,21 +67,30 @@ test("public funnel routes exist without requiring a session", () => {
 test("landing is a luxury editorial conversion page with industry demo switcher", () => {
   const landing = fs.readFileSync(path.join(frontendRoot, "src/pages/Landing.tsx"), "utf8");
   assert.match(landing, /An intelligent partner for your entire business/);
-  assert.match(landing, /Run a public diagnostic/);
+  assert.match(landing, /PRIVATE MEMBERSHIP · \$1,000 \/ MONTH|Private membership · \$1,000 \/ month/);
+  assert.match(landing, /DealFlow connects to your finance, CRM, ads, and operations/);
+  assert.match(landing, /Run free diagnostic/);
   assert.match(landing, /Apply for membership/);
-  assert.match(landing, /Industry Demo Switcher|industry-switcher/);
+  assert.match(landing, /concierge-tabs|Industry preview/);
   assert.match(landing, /Roofing/);
   assert.match(landing, /Agency/);
-  assert.match(landing, /Real Estate \/ Land Investing|Land Investing/);
-  assert.match(landing, /Professional Services/);
+  assert.match(landing, /Real Estate/);
+  assert.match(landing, /Advisory/);
+  assert.match(landing, /Sample preview/);
+  assert.match(landing, /View evidence/);
+  assert.match(landing, /Ask DealFlow anything/);
   assert.match(landing, /Understand/);
   assert.match(landing, /Implement/);
   assert.match(landing, /Develop/);
   assert.match(landing, /Connect/);
   assert.match(landing, /ProviderLogo/);
+  assert.match(landing, /Pipedream/);
+  assert.match(landing, /Composio/);
+  assert.match(landing, /Reactive AI vs\. DealFlow/);
   assert.match(landing, /\$1,000/);
-  assert.match(landing, /FAQ|Frequently asked/);
-  assert.match(landing, /Named CSM|customer-success/);
+  assert.match(landing, /FAQ|Frequently asked|executive FAQs/);
+  assert.match(landing, /Named CSM|customer-success|Named human CSM/);
+  assert.doesNotMatch(landing, /The signed-in product is a chat workspace/);
   assert.doesNotMatch(landing, /testimonial|only 3 spots|limited seats/i);
 });
 
@@ -95,19 +104,27 @@ test("diagnostic, briefing, apply, and login follow the private-membership flow"
 
   assert.match(diagnostic, /primary objective|Primary objective/i);
   assert.match(diagnostic, /top constraint|Top constraint/i);
-  assert.match(diagnostic, /Verified public observations/);
-  assert.match(diagnostic, /Hypotheses worth investigating/);
-  assert.match(diagnostic, /Missing private data/);
-  assert.match(diagnostic, /Personalized opportunities/);
+  assert.match(diagnostic, /Verified Public Observations/);
+  assert.match(diagnostic, /Hypotheses Worth Investigating/);
+  assert.match(diagnostic, /Missing Private Data/);
+  assert.match(diagnostic, /Prioritized Opportunities/);
+  assert.match(diagnostic, /diagnostic-split/);
   assert.match(diagnostic, /\/briefing/);
+  assert.match(diagnostic, /Apply for private membership/);
+  assert.match(diagnostic, /Watch 4-industry briefing/);
 
   assert.match(briefing, /How to Install an AI Executive Team Into Your Business|How to install an AI executive team into your business/i);
-  assert.match(briefing, /simulation/i);
+  assert.match(briefing, /simulation|Sample preview/i);
   assert.match(briefing, /Roofing/);
   assert.match(briefing, /Apply/);
+  assert.match(briefing, /\/diagnostic/);
 
   assert.match(apply, /localStorage/);
-  assert.match(apply, /implementation brief|Implementation brief/i);
+  assert.match(apply, /30-Day Implementation Brief/);
+  assert.match(apply, /Proceed to \$1,000\/mo Enrollment/);
+  assert.match(apply, /\/api\/membership\/checkout/);
+  assert.match(apply, /01/);
+  assert.match(apply, /Operating Fit/);
   assert.match(apply, /data-use|Data is used/i);
 
   assert.match(login, /Member access/);

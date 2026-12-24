@@ -112,7 +112,9 @@ registrations that only the business owner can create. In order:
 4. **Billing (when charging)**: Stripe account, a Pro price, set
    `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_PRO`, and point a webhook at
    `/api/webhooks/stripe` (secret in `STRIPE_WEBHOOK_SECRET`). Checkout,
-   portal, and plan mirroring are built.
+   portal, and plan mirroring are built. Public membership enrollment uses
+   `POST /api/membership/checkout` and activates when `STRIPE_SECRET_KEY`
+   and `STRIPE_MEMBERSHIP_PRICE_ID` are set.
 5. **Property data (when contracted)**: `DATATREE_API_KEY` and
    `DATATREE_MOCK=false`. The connector normalizes live payloads into the
    same shape the whole app already runs on.

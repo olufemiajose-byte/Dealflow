@@ -1,7 +1,7 @@
 """Signed-in platform APIs: intelligence, work, connections, academy, membership, network."""
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 
 from ..auth import CurrentUser, get_current_user
 from ..services.academy import list_playbooks, list_runs, run_playbook
@@ -19,6 +19,7 @@ from ..services.membership import (
     decide_introduction, ensure_membership, network_snapshot, prepare_csm_agenda,
     request_introduction, save_company_profile, toggle_onboarding_step, toggle_rsvp,
 )
+from ..services.membership_checkout import create_membership_checkout
 from ..services.proactivity import (
     decide_escalation, evaluate_triggers, preview_brief, snapshot as proactivity_snapshot,
     update_settings, update_trigger,
@@ -81,6 +82,11 @@ class TriggerPatch(BaseModel):
 
 class EscalationDecisionIn(BaseModel):
     decision: str
+
+
+class MembershipCheckoutIn(BaseModel):
+    application_id: str = Field(min_length=8, max_length=80)
+    email: EmailStr
 
 
 class RoutinePatch(BaseModel):
@@ -367,6 +373,11 @@ def academy_run(playbook_id: str, user: CurrentUser = Depends(get_current_user))
     if result.get("error"):
         raise HTTPException(404, result["error"])
     return result
+
+
+@router.post("/membership/checkout")
+def membership_checkout(body: MembershipCheckoutIn):
+    return create_membership_checkout(body.application_id, str(body.email))
 
 
 @router.get("/membership")

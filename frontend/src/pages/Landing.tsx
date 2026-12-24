@@ -1,5 +1,5 @@
-// Public front door. Black editorial membership page with a live-looking
-// preview of the chat-first Intelligence workspace.
+// Public front door. Luxury private-membership editorial page with a live
+// Concierge workspace preview. Industry findings are labeled sample previews.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import BrandMark from "../components/BrandMark";
@@ -10,11 +10,10 @@ const DEMOS = [
   {
     id: "roofing",
     label: "Roofing",
-    objective: "Protect job profit on open estimates before adding more lead spend.",
-    intelligence: "Public site reviewed. Sample CRM snapshot labeled. No live ads or accounting access claimed.",
+    finding: "Unsold estimates totaling $48,200 sat past 14 days with no dated follow-up.",
     explanations: [
-      { status: "supported", text: "Unsold proposals stalled after estimate delivery." },
-      { status: "rejected", text: "The constraint is only more traffic." },
+      { status: "supported", text: "Proposals stalled after estimate delivery, before a second conversation." },
+      { status: "rejected", text: "The constraint is only more paid traffic." },
       { status: "unknown", text: "Crew capacity cannot be confirmed without job-cost records." },
     ],
     intervention: "Prepare a follow-up sequence for unsold estimates and a job-profit review.",
@@ -23,8 +22,7 @@ const DEMOS = [
   {
     id: "agency",
     label: "Agency",
-    objective: "Find why revenue grew while profit stayed flat.",
-    intelligence: "Public offer reviewed. Sample finance snapshot labeled. Private retainers are not accessed.",
+    finding: "Retainer revenue grew, while $31,400 of monthly contribution leaked through unscoped change orders.",
     explanations: [
       { status: "supported", text: "Scope creep and utilization explain the margin gap." },
       { status: "rejected", text: "The issue is only a weaker close rate." },
@@ -35,9 +33,8 @@ const DEMOS = [
   },
   {
     id: "real-estate",
-    label: "Real Estate / Land Investing",
-    objective: "Find viable opportunities already inside the company.",
-    intelligence: "Public listings reviewed. Sample pipeline snapshot labeled. No private seller files claimed.",
+    label: "Real Estate",
+    finding: "$126,000 of pipeline value has no dated next action in 21 days.",
     explanations: [
       { status: "supported", text: "Idle opportunities lack a dated next action." },
       { status: "rejected", text: "The only path is buying more lists." },
@@ -47,10 +44,9 @@ const DEMOS = [
     approval: "Owner approval is required before any pipeline write is executed.",
   },
   {
-    id: "professional-services",
-    label: "Professional Services",
-    objective: "Know what needs attention before the day starts.",
-    intelligence: "Public site reviewed. Sample collections snapshot labeled. Private CRM access is not claimed.",
+    id: "advisory",
+    label: "Advisory",
+    finding: "$19,800 in collections is more than 30 days past due while acquisition spend held flat.",
     explanations: [
       { status: "supported", text: "Collections slipped while acquisition spend stayed stable." },
       { status: "rejected", text: "Sales conversion deteriorated." },
@@ -61,56 +57,118 @@ const DEMOS = [
   },
 ] as const;
 
-const LOGOS = ["stripe", "hubspot", "gohighlevel", "meta_ads", "google_ads", "quickbooks", "slack", "gmail", "salesforce", "xero"] as const;
+const LOGOS = [
+  ["stripe", "Stripe"],
+  ["quickbooks", "QuickBooks"],
+  ["hubspot", "HubSpot"],
+  ["gohighlevel", "GoHighLevel"],
+  ["close", "Close"],
+  ["meta_ads", "Meta Ads"],
+  ["google_ads", "Google Ads"],
+  ["ga4", "GA4"],
+  ["slack", "Slack"],
+  ["gmail", "Gmail"],
+  ["twilio", "Twilio"],
+  ["notion", "Notion"],
+] as const;
+
+const LOOP = [
+  ["Understand", "Persistent company memory, connected systems, and investigations that test competing explanations."],
+  ["Implement", "Prepared interventions, approval-gated execution, verification, and measured collected cash."],
+  ["Develop", "Academy playbooks that run on the member’s business, with prerequisites and measurement."],
+  ["Connect", "A private owner network organized by verified operating context, with mutual-consent introductions."],
+] as const;
+
+const COMPARE = [
+  ["Reports the symptom after you ask.", "Investigates the root cause across finance, CRM, ads, and operations."],
+  ["Stops at a plausible answer.", "Tests competing hypotheses against authorized records."],
+  ["Leaves the next step to the owner.", "Prepares the intervention, with scope, consequences, and missing data."],
+  ["Cannot act in the business.", "Executes only after owner approval, then verifies the result."],
+  ["Talks about pipeline and activity.", "Measures collected cash and whether the constraint moved."],
+] as const;
+
+const INCLUDED = [
+  "Proactive Intelligence and Heartbeat",
+  "Autonomous execution, gated by owner approval",
+  "20+ integrations across finance, CRM, ads, and operations",
+  "Named human CSM and 30-day done-with-you onboarding",
+  "DealFlow Academy and playbooks that run on the member’s business",
+  "Private owner network and $1M+ verified achievement awards",
+] as const;
 
 const FAQS = [
-  ["What does the public diagnostic access?", "Only the information you submit and any public page that can be fetched. Private CRM, finance, and advertising systems are never claimed."],
-  ["Is the $1,000 membership a software seat?", "No. It is a private operating membership with a named CSM, Academy, and a private network."],
-  ["Are the industry demos live member results?", "No. They are labeled simulations so an owner can see the investigation loop without invented outcomes."],
-  ["Who is admission for?", "Established owners with operating maturity and a fit for done-with-you implementation. There is no fake scarcity."],
-];
+  ["What does the free diagnostic inspect?", "Only the information you submit and any public page that can be fetched. Private CRM, finance, and advertising systems are never claimed."],
+  ["Is the $1,000 membership a software seat?", "No. It is a private operating membership: Intelligence, Work, Connections, Academy, Network, and a named customer-success lead."],
+  ["Will DealFlow write to my systems without approval?", "No. Connections are read-only by default. Every external write waits for owner approval."],
+  ["Are the industry findings live member results?", "No. They are labeled sample previews so an owner can see the investigation loop without invented outcomes."],
+  ["Who is admission for?", "Established owners with operating maturity and a fit for done-with-you implementation. There is no invented scarcity."],
+  ["What happens after I apply?", "The application is saved, a 30-day implementation brief is prepared, and enrollment checkout opens when Stripe billing keys are configured on this host."],
+] as const;
 
-function WorkspacePreview({ demoId }: { demoId: string }) {
+function WorkspacePreview({
+  demoId,
+  onDemoChange,
+}: {
+  demoId: string;
+  onDemoChange: (id: (typeof DEMOS)[number]["id"]) => void;
+}) {
   const demo = useMemo(() => DEMOS.find((d) => d.id === demoId) || DEMOS[0], [demoId]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState("");
 
   return (
-    <div className="preview-shell" aria-label="DealFlow Intelligence workspace preview">
-      <div className="preview-chrome">
-        <span className="preview-brand">DealFlow</span>
-        <nav>
-          <span className="on">Intelligence</span>
-          <span>Work</span>
-          <span>Connections</span>
-        </nav>
+    <div className="concierge-frame" aria-label="DealFlow Concierge workspace preview">
+      <div className="concierge-frame-bar">
+        <span className="concierge-frame-brand">DealFlow</span>
+        <div className="concierge-tabs" role="tablist" aria-label="Industry preview">
+          {DEMOS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={demoId === item.id}
+              className={`concierge-tab${demoId === item.id ? " on" : ""}`}
+              onClick={() => {
+                onDemoChange(item.id);
+                setOpen(false);
+                setSent("");
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <span className="concierge-frame-meta">Intelligence</span>
       </div>
-      <div className="preview-body">
-        <p className="preview-sim">Simulation · {demo.label}</p>
+      <div className="concierge-frame-body">
+        <p className="sample-tag">Sample preview</p>
         <Waveform />
-        <h2 className="preview-greeting">Good morning.</h2>
-        <article className="intel-finding">
-          <p className="preview-objective"><strong>Objective.</strong> {demo.objective}</p>
-          <p className="intel-finding-text">{demo.intelligence}</p>
-          <button type="button" className="ghost small intel-disclose" onClick={() => setOpen((v) => !v)}>
+        <h2 className="concierge-frame-greeting">Good morning.</h2>
+        <article className="concierge-frame-finding">
+          <p>{demo.finding}</p>
+          <button
+            type="button"
+            className="evidence-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
             {open ? "Hide evidence" : "View evidence"}
           </button>
-          {open && (
-            <div className="intel-evidence">
-              <p className="preview-label">Competing explanations</p>
-              {demo.explanations.map((item) => (
-                <p key={item.text}><span className="pill dim">{item.status}</span> {item.text}</p>
-              ))}
-              <p><strong>Prepared intervention.</strong> {demo.intervention}</p>
-              <p><strong>Approval gate.</strong> {demo.approval}</p>
-              <p className="intel-impact">Preview only. Sample workspace, not a live company.</p>
-            </div>
-          )}
+          <div className={`evidence-panel${open ? " open" : ""}`}>
+            <p className="evidence-label">Competing explanations</p>
+            {demo.explanations.map((item) => (
+              <p key={item.text} className="evidence-line">
+                <span>{item.status}</span> {item.text}
+              </p>
+            ))}
+            <p><strong>Prepared intervention.</strong> {demo.intervention}</p>
+            <p><strong>Approval gate.</strong> {demo.approval}</p>
+          </div>
         </article>
-        {sent && <p className="preview-reply">DealFlow: I can investigate that against connected records after you sign in.</p>}
+        {sent && <p className="preview-reply">DealFlow can investigate that against connected records after membership is authorized.</p>}
         <form
-          className="preview-composer"
+          className="concierge-ask"
           onSubmit={(e) => {
             e.preventDefault();
             if (!draft.trim()) return;
@@ -122,7 +180,7 @@ function WorkspacePreview({ demoId }: { demoId: string }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Ask DealFlow anything…"
-            aria-label="Preview composer"
+            aria-label="Ask DealFlow anything"
           />
           <button className="send-orb" type="submit" aria-label="Send">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -136,10 +194,10 @@ function WorkspacePreview({ demoId }: { demoId: string }) {
 }
 
 export default function Landing() {
-  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("professional-services");
+  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("roofing");
 
   return (
-    <div className="public-shell">
+    <div className="public-shell funnel-shell">
       <header className="public-top">
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
@@ -150,98 +208,83 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="public-hero public-hero-split">
-        <div>
-          <p className="public-kicker">Private membership for established owners</p>
+      <section className="funnel-hero">
+        <div className="funnel-hero-copy">
+          <p className="public-kicker">Private membership · $1,000 / month</p>
           <h1>An intelligent partner for your entire business.</h1>
-          <p className="public-lead">
-            DealFlow investigates the company, identifies what needs to happen next, and helps implement it
-            with a named customer-success lead. The signed-in product is a chat workspace, with evidence
-            revealed only when you ask for it.
+          <p className="funnel-subhead">
+            DealFlow connects to your finance, CRM, ads, and operations, investigates where money is leaking,
+            prepares the fix, and executes with your approval—backed by a named customer-success lead.
           </p>
-          <div className="public-cta">
-            <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
+          <div className="public-cta funnel-cta-row">
+            <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
             <Link to="/apply" className="public-btn">Apply for membership</Link>
           </div>
-          <p className="public-note">Flagship membership is $1,000 per month. No invented results or scarcity.</p>
         </div>
-        <div>
-          <div className="industry-switcher" role="tablist" aria-label="Industry Demo Switcher">
-            {DEMOS.map((demo) => (
-              <button
-                key={demo.id}
-                type="button"
-                role="tab"
-                aria-selected={demoId === demo.id}
-                className={`suggest-pill${demoId === demo.id ? " on" : ""}`}
-                onClick={() => setDemoId(demo.id)}
-              >
-                {demo.label}
-              </button>
-            ))}
-          </div>
-          <WorkspacePreview demoId={demoId} />
-        </div>
+        <WorkspacePreview demoId={demoId} onDemoChange={setDemoId} />
       </section>
 
-      <section className="public-section">
-        <h2>The 4 Pillars</h2>
-        <div className="public-pillars">
-          {[
-            ["Understand", "Persistent company memory, connected systems, and investigations that test competing explanations."],
-            ["Implement", "Prepared interventions, approval-gated execution, verification, and outcome measurement."],
-            ["Develop", "Academy playbooks that run on the member’s business, with prerequisites and measurement."],
-            ["Connect", "A private network organized by verified operating context, with mutual-consent introductions."],
-          ].map(([t, d]) => (
-            <article key={t}>
-              <h3>{t}</h3>
-              <p>{d}</p>
+      <section className="funnel-section">
+        <div className="logo-marquee" aria-label="Integration ecosystem">
+          <div className="logo-track">
+            {[...LOGOS, ...LOGOS].map(([id, name], i) => (
+              <span key={`${id}-${i}`} className="logo-chip">
+                <ProviderLogo provider={id} badge />
+                <span>{name}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className="funnel-caption">
+          Connects natively or via Pipedream &amp; Composio. Read-only by default; approval required for every external write.
+        </p>
+      </section>
+
+      <section className="funnel-section">
+        <p className="public-kicker">The autonomous loop</p>
+        <h2>Understand · Implement · Develop · Connect</h2>
+        <div className="loop-grid">
+          {LOOP.map(([title, copy]) => (
+            <article key={title}>
+              <h3>{title}</h3>
+              <p>{copy}</p>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="public-section">
-        <h2>Proactive intelligence and autonomous execution</h2>
-        <ol className="public-loop">
-          <li><strong>Investigate.</strong> Competing explanations are tested against authorized records.</li>
-          <li><strong>Prepare.</strong> An intervention is drafted with scope, consequences, and missing data.</li>
-          <li><strong>Approve.</strong> Consequential writes wait for the owner.</li>
-          <li><strong>Verify.</strong> Heartbeat routines check whether the constraint moved.</li>
-        </ol>
-      </section>
-
-      <section className="public-section">
-        <h2>Integration ecosystem</h2>
-        <p className="public-lead">Authorize the systems you already run. Authentication is never simulated.</p>
-        <div className="integration-strip">
-          {LOGOS.map((id) => (
-            <span key={id} className="integration-logo">
-              <ProviderLogo provider={id} badge />
-            </span>
+      <section className="funnel-section">
+        <p className="public-kicker">Why owners switch</p>
+        <h2>Reactive AI vs. DealFlow</h2>
+        <div className="compare-table" role="table" aria-label="Reactive AI versus DealFlow">
+          <div className="compare-head" role="row">
+            <span role="columnheader">Reactive AI</span>
+            <span role="columnheader">DealFlow</span>
+          </div>
+          {COMPARE.map(([left, right]) => (
+            <div className="compare-row" role="row" key={left}>
+              <p role="cell">{left}</p>
+              <p role="cell">{right}</p>
+            </div>
           ))}
         </div>
       </section>
 
-      <section className="public-section public-split">
-        <article>
-          <h2>Done-with-you onboarding</h2>
-          <p>A named CSM runs Day 1–30 discovery, connection, first investigation, and the first approval-gated intervention.</p>
-        </article>
-        <article>
-          <h2>Academy and private network</h2>
-          <p>Playbooks run on the member’s business. Introductions require mutual consent and verified operating context.</p>
+      <section className="funnel-section membership-stage">
+        <article className="membership-card">
+          <p className="public-kicker">Private membership</p>
+          <h2>The $1,000 / month membership</h2>
+          <p className="membership-price">$1,000 <span>per month</span></p>
+          <ul>
+            {INCLUDED.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
         </article>
       </section>
 
-      <section className="public-section public-pricing">
-        <h2>Membership pricing</h2>
-        <p className="pricing-amount">$1,000 <span>per month</span></p>
-        <p className="public-lead">Private membership for established owners. Includes the Intelligence workspace, Work, Connections, Academy, Network, and a named CSM.</p>
-      </section>
-
-      <section className="public-section">
-        <h2>Frequently asked questions</h2>
+      <section className="funnel-section funnel-faq-wrap">
+        <p className="public-kicker">Questions owners ask</p>
+        <h2>Concise executive FAQs</h2>
         <div className="public-faq">
           {FAQS.map(([q, a]) => (
             <details key={q}>
@@ -252,12 +295,12 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="public-section public-close">
-        <h2>Apply for private membership.</h2>
-        <p>Private CRM, finance, and advertising data are never claimed without authorization.</p>
-        <div className="public-cta">
-          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
-          <Link to="/briefing" className="public-btn">Open the briefing</Link>
+      <section className="funnel-section funnel-close">
+        <h2>See what public information can already support.</h2>
+        <p>Run the free diagnostic, or apply for private membership.</p>
+        <div className="public-cta funnel-cta-row">
+          <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
+          <Link to="/apply" className="public-btn">Apply for membership</Link>
         </div>
       </section>
 
