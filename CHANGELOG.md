@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-24 — Long-form public membership funnel
+
+### Changed
+- The public landing page is now a long-form membership funnel: disclaimer, counted capability index, three-minute apply band, numbered 01–10 walkthrough, eight use-case chapters, itemized offer, price justification, and ten executive FAQs.
+- Header anchors now point to Capabilities, Use Cases, Membership, Diagnostic, Apply, and Member access.
+
 ## 2026-12-24 — Public funnel editorial elevation
 
 ### Changed
