@@ -149,6 +149,13 @@ def list_connections(org_id: str) -> list[dict]:
 
 
 def workspace_data_mode(org_id: str) -> str:
+    imported = q1("select count(*) as n from source_records where org_id = %s", (org_id,))
+    if imported and int(imported["n"]) > 0:
+        live = q1(
+            "select count(*) as n from connections where org_id = %s and status = 'connected' and data_mode = 'live'",
+            (org_id,),
+        )
+        return "live" if live and int(live["n"]) > 0 else "imported"
     demo = q1(
         "select email from users where org_id = %s and email like %s limit 1",
         (org_id, "demo%@dealflow.app"),

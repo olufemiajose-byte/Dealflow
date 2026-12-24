@@ -1,5 +1,5 @@
 // Concierge Intelligence home: waveform, greeting, one finding, floating composer.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../store";
@@ -57,6 +57,11 @@ export function AgentWorkspaceView({
   const [draft, setDraft] = useState("");
   const [voiceNote, setVoiceNote] = useState("");
   const [externalPrompt, setExternalPrompt] = useState<ExternalPrompt | null>(null);
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [attachNote, setAttachNote] = useState("");
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memory, setMemory] = useState<any>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const first = (userName || "").split(" ")[0];
   const greeting = `${greetingForHour(new Date().getHours())}${first ? `, ${first}` : ""}.`;
   void dash;
@@ -156,7 +161,7 @@ export function AgentWorkspaceView({
             />
             <div className="concierge-composer-bar">
               <div className="concierge-composer-left">
-                <button type="button" className="icon-btn" aria-label="Connectors and attachments" onClick={() => navigate("/connections")}>+</button>
+                <button type="button" className="icon-btn" aria-label="Connectors and attachments" onClick={() => setPlusOpen((v) => !v)}>+</button>
                 <button type="button" className="icon-btn" aria-label="Start voice input" onClick={startVoice}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                     <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
@@ -171,7 +176,47 @@ export function AgentWorkspaceView({
               </button>
             </div>
             {voiceNote && <p className="ws-voice-note">{voiceNote}</p>}
+            {attachNote && <p className="ws-voice-note">{attachNote}</p>}
+            {plusOpen && (
+              <div className="composer-popover">
+                <button type="button" className="ghost small" onClick={() => fileRef.current?.click()}>Attach file or CSV</button>
+                <button type="button" className="ghost small" onClick={() => {
+                  setMemoryOpen(true);
+                  api.get("/api/memory").then(setMemory).catch(() => {});
+                }}>Company Memory & Context</button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const content = await file.text();
+                    try {
+                      const res = await api.post("/api/intelligence/attachments", { filename: file.name, content, content_type: file.type });
+                      setAttachNote(res.parsed || `${file.name} added to workspace context.`);
+                    } catch (err: any) {
+                      setAttachNote(err.message);
+                    }
+                    setPlusOpen(false);
+                  }}
+                />
+              </div>
+            )}
           </form>
+          {memoryOpen && (
+            <div className="drawer-backdrop" onClick={() => setMemoryOpen(false)}>
+              <aside className="connect-drawer" onClick={(e) => e.stopPropagation()}>
+                <div className="page-head">
+                  <h2>Company Memory & Context</h2>
+                  <button className="ghost small" onClick={() => setMemoryOpen(false)}>Close</button>
+                </div>
+                {(memory?.facts || []).slice(0, 8).map((f: any) => (
+                  <p key={f.fact_key} className="page-sub">{f.fact_key}</p>
+                ))}
+              </aside>
+            </div>
+          )}
 
           <div className="concierge-pills">
             <button

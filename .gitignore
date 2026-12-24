@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.connector_dev_key
 node_modules/
 frontend/dist/
 .pytest_cache/

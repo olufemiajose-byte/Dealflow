@@ -105,6 +105,61 @@ PLAYBOOKS = [
         "measurement": "Decisions closed by the review date",
         "capability": "accountability",
     },
+    {
+        "id": "vertical_roofing",
+        "title": "Roofing skill pack",
+        "category": "Vertical skill pack",
+        "summary": "Inspect estimate conversion, job profit, and follow-up on open roofing opportunities.",
+        "prerequisites": ["Company records or imported CRM snapshot"],
+        "permissions": ["read company records"],
+        "outputs": ["Roofing investigation"],
+        "measurement": "Estimate-to-job conversion and job profit",
+        "capability": "sales",
+    },
+    {
+        "id": "vertical_plumbing_hvac",
+        "title": "Plumbing and HVAC skill pack",
+        "category": "Vertical skill pack",
+        "summary": "Inspect dispatch, utilization, maintenance renewals, and pricing friction.",
+        "prerequisites": ["Company records or imported operating snapshot"],
+        "permissions": ["read company records"],
+        "outputs": ["Trades investigation"],
+        "measurement": "Utilization, renewals, and collected revenue",
+        "capability": "operations",
+    },
+    {
+        "id": "vertical_agency",
+        "title": "Agency skill pack",
+        "category": "Vertical skill pack",
+        "summary": "Separate revenue growth from profit, utilization, and client concentration.",
+        "prerequisites": ["Company records or imported finance snapshot"],
+        "permissions": ["read company records"],
+        "outputs": ["Agency investigation"],
+        "measurement": "Gross profit and collected cash",
+        "capability": "finance",
+    },
+    {
+        "id": "vertical_ecommerce",
+        "title": "E-commerce skill pack",
+        "category": "Vertical skill pack",
+        "summary": "Inspect contribution margin, creative fatigue, and checkout friction.",
+        "prerequisites": ["Store, ads, or imported commerce snapshot"],
+        "permissions": ["read commerce when connected"],
+        "outputs": ["Commerce investigation"],
+        "measurement": "Contribution margin and completed checkouts",
+        "capability": "marketing",
+    },
+    {
+        "id": "vertical_land",
+        "title": "Land investing skill pack",
+        "category": "Vertical skill pack",
+        "summary": "Modular land skill pack. Uses company records already in the workspace.",
+        "prerequisites": ["Company records"],
+        "permissions": ["read company records"],
+        "outputs": ["Land operating investigation"],
+        "measurement": "Opportunities with a dated next action",
+        "capability": "strategy",
+    },
 ]
 
 
@@ -120,7 +175,14 @@ def run_playbook(org_id: str, user_id: str, playbook_id: str) -> dict:
     book = get_playbook(playbook_id)
     if not book:
         return {"error": "Unknown playbook"}
-    if playbook_id == "forecast_cash":
+    finance_ready = q1(
+        """
+        select count(*) as n from source_records
+        where org_id = %s and (provider in ('stripe','quickbooks','xero','csv_pnl','csv_stripe') or record_type in ('pnl','charge'))
+        """,
+        (org_id,),
+    )
+    if playbook_id == "forecast_cash" and not (finance_ready and int(finance_ready["n"]) > 0):
         facts = list_facts(org_id)
         result = {
             "playbook": book,
@@ -141,13 +203,27 @@ def run_playbook(org_id: str, user_id: str, playbook_id: str) -> dict:
     investigation = run_investigation(
         org_id, user_id, prompt=book["title"], trigger="academy", capability=book["capability"]
     )
-    result = {"playbook": book, "investigation": investigation, "status": "completed"}
+    from .threads import append_message, create_thread
+    thread = create_thread(org_id, user_id, title=book["title"])
+    append_message(org_id, str(thread["id"]), "user", f"Run playbook: {book['title']}")
+    append_message(
+        org_id, str(thread["id"]), "assistant",
+        investigation.get("finding") or "Playbook investigation prepared.",
+        {"playbook_id": playbook_id, "investigation_id": str(investigation["id"])},
+    )
+    result = {
+        "playbook": book,
+        "investigation": investigation,
+        "thread": thread,
+        "status": "completed",
+        "finding": investigation.get("finding"),
+    }
     row = q1(
         """
         insert into academy_runs (org_id, user_id, playbook_id, status, investigation_id, result)
         values (%s, %s, %s, 'completed', %s, %s) returning *
         """,
-        (org_id, user_id, playbook_id, investigation["id"], jsonb({"investigation_id": str(investigation["id"])})),
+        (org_id, user_id, playbook_id, investigation["id"], jsonb({"investigation_id": str(investigation["id"]), "thread_id": str(thread["id"])})),
     )
     return {"run": row, **result}
 

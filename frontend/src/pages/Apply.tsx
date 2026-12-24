@@ -87,6 +87,7 @@ export default function Apply() {
                 <label>Objectives<textarea value={form.objectives} onChange={(e) => set("objectives", e.target.value)} rows={3} /></label>
                 <label>Current constraints<textarea value={form.constraints} onChange={(e) => set("constraints", e.target.value)} rows={3} /></label>
                 <label>Current systems<input value={form.systems} onChange={(e) => set("systems", e.target.value)} placeholder="CRM, accounting, ads" /></label>
+                <label>How did you hear about DealFlow<input value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder="Briefing, referral, diagnostic" /></label>
               </>
             )}
             {err && <div style={{ color: "var(--red)" }}>{err}</div>}

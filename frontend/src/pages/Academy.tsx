@@ -39,6 +39,9 @@ export default function Academy() {
               <p>{p.summary}</p>
               <p className="page-sub">Prerequisites: {(p.prerequisites || []).join("; ")}</p>
               <p className="page-sub">Measurement: {p.measurement}</p>
+              {(data.runs || []).filter((r: any) => r.playbook_id === p.id).slice(0, 1).map((r: any) => (
+                <p key={r.id} className="page-sub">Latest status: {r.status}</p>
+              ))}
             </div>
             <button className="primary small" onClick={() => run(p.id)}>Run on my business</button>
           </div>

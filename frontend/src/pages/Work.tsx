@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../store";
 
@@ -8,6 +7,7 @@ export default function Work() {
   const [data, setData] = useState<any>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [detail, setDetail] = useState<any>(null);
+  const [impact, setImpact] = useState<Record<string, string>>({});
 
   const load = () => api.get("/api/work").then(setData).catch((e) => toast(e.message));
   useEffect(() => { load(); }, []);
@@ -20,7 +20,7 @@ export default function Work() {
   async function decide(id: string, decision: "approved" | "rejected") {
     try {
       await api.post(`/api/work/approvals/${id}`, { decision });
-      toast(decision === "approved" ? "Approved, executed, and verified." : "Rejected. Nothing was written.");
+      toast(decision === "approved" ? "Approved and executed. Verification is scheduled." : "Rejected. Nothing was written.");
       load();
       if (openId) openInvestigation(openId);
     } catch (e: any) {
@@ -33,6 +33,31 @@ export default function Work() {
     load();
   }
 
+  async function verify(id: string) {
+    try {
+      await api.post(`/api/work/executions/${id}/verify`, { measured_impact: Number(impact[id] || 0) || null });
+      toast("Outcome marked verified.");
+      load();
+    } catch (e: any) {
+      toast(e.message);
+    }
+  }
+
+  async function patchRoutine(key: string, patch: any) {
+    await api.patch(`/api/work/routines/${key}`, patch);
+    load();
+  }
+
+  async function runRoutine(key: string) {
+    try {
+      await api.post(`/api/work/routines/${key}/run`);
+      toast("Routine ran against current workspace data.");
+      load();
+    } catch (e: any) {
+      toast(e.message);
+    }
+  }
+
   if (!data) return <div className="empty">Loading work.</div>;
 
   return (
@@ -40,7 +65,7 @@ export default function Work() {
       <div className="page-head">
         <div>
           <h1>Work</h1>
-          <div className="page-sub">Execution: investigations, approvals, and verified outcomes.</div>
+          <div className="page-sub">Investigations, approvals, verified outcomes, and autonomous routines.</div>
         </div>
         <button className="primary" onClick={investigate}>Run investigation</button>
       </div>
@@ -74,7 +99,7 @@ export default function Work() {
               <p>{inv.finding}</p>
               <p className="page-sub">{inv.created_at ? new Date(inv.created_at).toLocaleString() : ""}</p>
             </div>
-            <span className="pill dim">{inv.data_mode === "sample" ? "Sample workspace" : "Live records"}</span>
+            <span className="pill dim">{inv.data_mode === "sample" ? "Sample workspace" : inv.data_mode === "imported" ? "Imported snapshot" : "Live records"}</span>
           </button>
         ))}
         {detail && openId && (
@@ -99,23 +124,66 @@ export default function Work() {
             <div>
               <strong>{ex.status}</strong>
               <p>{ex.verification_notes || "Verification pending."}</p>
+              <p className="page-sub">{ex.created_at ? new Date(ex.created_at).toLocaleString() : ""}</p>
+              {!ex.verified && (
+                <input
+                  value={impact[ex.id] || ""}
+                  onChange={(e) => setImpact({ ...impact, [ex.id]: e.target.value })}
+                  placeholder="Measured dollar impact"
+                />
+              )}
             </div>
-            <span className={`pill ${ex.verified ? "" : "amber"}`}>{ex.verified ? "Verified" : "Unverified"}</span>
+            <div className="platform-actions">
+              <span className={`pill ${ex.verified ? "" : "amber"}`}>{ex.verified ? "Verified" : "Unverified"}</span>
+              {!ex.verified && <button className="small" onClick={() => verify(ex.id)}>Mark verified</button>}
+            </div>
           </div>
         ))}
       </section>
 
       <section className="platform-block">
-        <h2>Operating modules</h2>
-        <p className="page-sub">Existing pipeline, contacts, documents, and market tools remain available.</p>
-        <div className="ws-chip-links">
-          <Link to="/pipeline" className="pill dim">Pipeline</Link>
-          <Link to="/contacts" className="pill dim">Contacts</Link>
-          <Link to="/documents" className="pill dim">Documents</Link>
-          <Link to="/dashboard" className="pill dim">Dashboard</Link>
-          <Link to="/markets" className="pill dim">Markets</Link>
-          <Link to="/map" className="pill dim">Map</Link>
-        </div>
+        <h2>Audit log</h2>
+        {(data.audit || []).slice(0, 12).map((ev: any) => (
+          <div key={ev.id} className="platform-row">
+            <div>
+              <strong>{ev.event_type}</strong>
+              <p className="page-sub">{ev.created_at ? new Date(ev.created_at).toLocaleString() : ""} · actor {ev.actor_id || "system"}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="platform-block">
+        <h2>Autonomous Routines</h2>
+        <p className="page-sub">Heartbeat runs twice daily at 9:00 AM and 3:00 PM workspace local time. Quiet hours suppress routine delivery. Escalation stays honest when SMS, WhatsApp, Slack, email, or voice are not connected.</p>
+        {(data.routines || []).map((r: any) => (
+          <div key={r.routine_key} className="platform-row">
+            <div>
+              <strong>{r.title}</strong>
+              <p className="page-sub">{r.schedule} · {r.timezone}</p>
+              <label className="toggle-row">
+                Quiet hours
+                <input type="number" min={0} max={23} value={r.quiet_hours_start} onChange={(e) => patchRoutine(r.routine_key, { quiet_hours_start: Number(e.target.value) })} />
+                to
+                <input type="number" min={0} max={23} value={r.quiet_hours_end} onChange={(e) => patchRoutine(r.routine_key, { quiet_hours_end: Number(e.target.value) })} />
+              </label>
+              <p className="page-sub">
+                In-app for routine findings. Material opportunities prefer SMS, WhatsApp, Slack, or email.
+                High-stakes decisions prefer voice.
+              </p>
+              <p className="page-sub">
+                SMS {r.channel_status?.sms?.status} · Slack {r.channel_status?.slack?.status} · Email {r.channel_status?.email?.status} · Voice {r.channel_status?.voice?.status}
+              </p>
+            </div>
+            <div className="platform-actions">
+              <label className="toggle-row">
+                <input type="checkbox" checked={Boolean(r.enabled)} onChange={(e) => patchRoutine(r.routine_key, { enabled: e.target.checked })} />
+                {r.enabled ? "Enabled" : "Disabled"}
+              </label>
+              <button className="primary small" onClick={() => runRoutine(r.routine_key)}>Run now</button>
+            </div>
+          </div>
+        ))}
       </section>
     </div>
   );

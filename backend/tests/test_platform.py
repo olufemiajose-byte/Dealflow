@@ -72,7 +72,9 @@ def test_execution_requires_approval(tenant):
 
     executed = decide_approval(user, approval_id, "approved")
     assert executed["status"] == "completed"
-    assert executed["verified"] is True
+    from app.services.execution import verify_execution
+    verified = verify_execution(tenant["org"], str(executed["id"]), measured_impact=12000, actor_id=tenant["user"])
+    assert verified["verified"] is True
 
     deal = tenant["admin"].execute(
         "select next_action, next_action_due from deals where id = %s", (tenant["deal"],)
@@ -99,15 +101,17 @@ def test_reject_does_not_execute(tenant):
 
 
 def test_connectors_never_simulate_oauth(tenant):
-    from app.services.connectors import sync_registry
+    from app.services.connector_engine import list_engine_connections, oauth_start
 
-    rows = sync_registry(tenant["org"])
+    rows = list_engine_connections(tenant["org"])
     by_provider = {r["provider"]: r for r in rows}
-    assert by_provider["dealflow_pipeline"]["status"] == "connected"
     assert by_provider["hubspot"]["status"] == "not_connected"
     assert by_provider["quickbooks"]["status"] == "not_connected"
     assert by_provider["gmail"]["data_mode"] == "none"
-    assert by_provider["datatree"]["data_mode"] in ("sample", "live")
+    start = oauth_start(tenant["org"], tenant["user"], "hubspot")
+    assert start["ok"] is False
+    assert start["simulated"] is False
+    assert start["missing_env"]
 
 
 def test_academy_cash_playbook_refuses_to_invent_forecast(tenant):

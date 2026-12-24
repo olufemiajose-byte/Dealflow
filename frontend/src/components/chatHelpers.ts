@@ -2,6 +2,7 @@ export interface ChatAction {
   type: string;
   label: string;
   payload: Record<string, any>;
+  approval_id?: string;
 }
 
 export interface ChatMessage {
@@ -10,6 +11,7 @@ export interface ChatMessage {
   actions?: ChatAction[];
   completedActions?: string[];
   sources?: string[];
+  provenance?: { model?: string; provider?: string; data_source?: string };
   isIntro?: boolean;
   isError?: boolean;
 }

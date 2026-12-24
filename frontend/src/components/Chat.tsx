@@ -117,8 +117,18 @@ export default function Chat({
   const [busy, setBusy] = useState(false);
   const [executingKey, setExecutingKey] = useState<string | null>(null);
   const [voiceNote, setVoiceNote] = useState("");
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [memoryOpen, setMemoryOpen] = useState(false);
+  const [memory, setMemory] = useState<any>(null);
+  const [threads, setThreads] = useState<any[]>([]);
+  const [attachNote, setAttachNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const lastHandledPromptId = useRef<number | null>(null);
+
+  useEffect(() => {
+    api.get("/api/intelligence/threads").then((res) => setThreads(res.threads || [])).catch(() => {});
+  }, [scopeKey]);
 
   useEffect(() => {
     setHistories(getCachedChatHistories(scopeKey));
@@ -163,6 +173,7 @@ export default function Chat({
           actions: res.proposed_actions || [],
           completedActions: [],
           sources: res.sources,
+          provenance: res.provenance,
         },
       ]);
     } catch (e: any) {
@@ -217,8 +228,13 @@ export default function Chat({
     if (executingKey) return;
     setExecutingKey(key);
     try {
-      await api.post("/api/ai/execute", { action });
-      toast("Done. Written and logged.");
+      if (action.approval_id) {
+        await api.post(`/api/work/approvals/${action.approval_id}`, { decision: "approved" });
+        toast("Approved, executed, and logged.");
+      } else {
+        await api.post("/api/ai/execute", { action });
+        toast("Done. Written and logged.");
+      }
       setMsgs(targetMode, (cur) =>
         cur.map((m, i) =>
           i === msgIdx
@@ -231,6 +247,25 @@ export default function Chat({
         ),
       );
       onActionExecuted?.();
+    } catch (e: any) {
+      toast(`Failed: ${e.message}`);
+    }
+    setExecutingKey(null);
+  }
+
+  async function rejectApproval(action: ChatAction, msgIdx: number, actionIdx: number) {
+    if (!action.approval_id || executingKey) return;
+    setExecutingKey(`${msgIdx}:${actionIdx}`);
+    try {
+      await api.post(`/api/work/approvals/${action.approval_id}`, { decision: "rejected" });
+      toast("Rejected. Nothing was written.");
+      setMsgs(mode, (cur) =>
+        cur.map((m, i) =>
+          i === msgIdx
+            ? { ...m, actions: m.actions?.filter((_, j) => j !== actionIdx) }
+            : m,
+        ),
+      );
     } catch (e: any) {
       toast(`Failed: ${e.message}`);
     }
@@ -280,17 +315,40 @@ export default function Chat({
               {aiStatusLabel}
             </span>
           )}
-          {hasConversation && (
-            <button
-              type="button"
-              className="ghost small"
-              onClick={resetThread}
-              disabled={busy}
-              title="Clear current view and start a fresh thread"
-            >
-              New thread
-            </button>
-          )}
+          <select
+            className="thread-switcher"
+            aria-label="Thread history"
+            defaultValue=""
+            onChange={(e) => {
+              const id = e.target.value;
+              if (!id) return;
+              api.get(`/api/intelligence/threads/${id}`).then((thread) => {
+                const next = (thread.messages || []).map((m: any) => ({
+                  role: m.role,
+                  content: m.content,
+                  provenance: m.provenance,
+                }));
+                setMsgs(mode, () => next.length ? next : [{ role: "assistant", content: CHAT_INTROS[mode], isIntro: true }]);
+              }).catch(() => {});
+            }}
+          >
+            <option value="">Past threads</option>
+            {threads.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+          <button
+            type="button"
+            className="ghost small"
+            onClick={() => {
+              resetThread();
+              api.post("/api/intelligence/threads", { title: "Intelligence thread" }).then(() =>
+                api.get("/api/intelligence/threads").then((res) => setThreads(res.threads || [])),
+              ).catch(() => {});
+            }}
+            disabled={busy}
+            title="Clear current view and start a fresh thread"
+          >
+            New thread
+          </button>
           {onClose && (
             <button type="button" className="ghost small" onClick={onClose}>
               Close
@@ -417,6 +475,11 @@ export default function Chat({
                       ))}
                     </div>
                   )}
+                  {m.role === "assistant" && m.provenance && (
+                    <div className="provenance-pill">
+                      {m.provenance.model || "Grounded workspace data"} · {m.provenance.data_source || "workspace"}
+                    </div>
+                  )}
 
                   {m.actions && m.actions.length > 0 && (
                     <div className="ws-actions-list">
@@ -447,8 +510,18 @@ export default function Chat({
                                 disabled={Boolean(executingKey)}
                                 onClick={() => void confirm(a, i, j)}
                               >
-                                {isRunning ? "Writing & logging…" : `Confirm: ${a.label}`}
+                                {isRunning ? "Writing & logging…" : a.approval_id ? "Approve" : `Confirm: ${a.label}`}
                               </button>
+                              {a.approval_id && (
+                                <button
+                                  type="button"
+                                  className="small"
+                                  disabled={Boolean(executingKey)}
+                                  onClick={() => void rejectApproval(a, i, j)}
+                                >
+                                  Reject
+                                </button>
+                              )}
                             </div>
                           </div>
                         );
@@ -537,6 +610,14 @@ export default function Chat({
             <button
               type="button"
               className={isWorkspace ? "icon-btn" : "ghost small"}
+              onClick={() => setPlusOpen((v) => !v)}
+              aria-label="Attach or open company memory"
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className={isWorkspace ? "icon-btn" : "ghost small"}
               onClick={startVoice}
               aria-label="Start voice input"
             >
@@ -579,8 +660,60 @@ export default function Chat({
             </button>
           </div>
           {voiceNote && <p className="ws-voice-note">{voiceNote}</p>}
+          {attachNote && <p className="ws-voice-note">{attachNote}</p>}
+          {plusOpen && (
+            <div className="composer-popover">
+              <button type="button" className="ghost small" onClick={() => fileRef.current?.click()}>Attach file or CSV</button>
+              <button type="button" className="ghost small" onClick={() => {
+                setMemoryOpen(true);
+                api.get("/api/memory").then(setMemory).catch(() => {});
+              }}>Company Memory & Context</button>
+              <input
+                ref={fileRef}
+                type="file"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const content = await file.text();
+                  try {
+                    const res = await api.post("/api/intelligence/attachments", { filename: file.name, content, content_type: file.type });
+                    setAttachNote(res.parsed || `${file.name} added to workspace context.`);
+                  } catch (err: any) {
+                    setAttachNote(err.message);
+                  }
+                  setPlusOpen(false);
+                }}
+              />
+            </div>
+          )}
         </div>
       </div>
+      {memoryOpen && (
+        <div className="drawer-backdrop" onClick={() => setMemoryOpen(false)}>
+          <aside className="connect-drawer" onClick={(e) => e.stopPropagation()}>
+            <div className="page-head">
+              <h2>Company Memory & Context</h2>
+              <button className="ghost small" onClick={() => setMemoryOpen(false)}>Close</button>
+            </div>
+            <div className="connect-import">
+              <input placeholder="Legal name" value={memory?.profile?.legal_name || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), legal_name: e.target.value } })} />
+              <input placeholder="Annual revenue" value={memory?.profile?.annual_revenue || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), annual_revenue: e.target.value } })} />
+              <input placeholder="Employees" value={memory?.profile?.employees || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), employees: e.target.value } })} />
+              <textarea placeholder="Goals" value={memory?.profile?.goals || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), goals: e.target.value } })} />
+              <textarea placeholder="Constraints" value={memory?.profile?.constraints || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), constraints: e.target.value } })} />
+              <textarea placeholder="Learned outcomes" value={memory?.profile?.learned_outcomes || ""} onChange={(e) => setMemory({ ...memory, profile: { ...(memory?.profile || {}), learned_outcomes: e.target.value } })} />
+              <button className="primary small" onClick={async () => {
+                await api.post("/api/memory/profile", memory?.profile || {});
+                toast("Company memory saved.");
+              }}>Save context</button>
+            </div>
+            {(memory?.facts || []).slice(0, 8).map((f: any) => (
+              <p key={f.fact_key} className="page-sub">{f.fact_key}: {JSON.stringify(f.fact_value)}</p>
+            ))}
+          </aside>
+        </div>
+      )}
     </div>
   );
 }

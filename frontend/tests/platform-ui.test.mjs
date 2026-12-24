@@ -17,6 +17,13 @@ test("signed-in navigation is Intelligence, Work, Connections, Academy, Network,
   assert.match(appSrc, /path="\/membership"/);
   assert.match(layoutSrc, /Intelligence/);
   assert.match(layoutSrc, /Connections/);
+  const connectionsSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Connections.tsx"), "utf8");
+  const workSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Work.tsx"), "utf8");
+  const academySrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Academy.tsx"), "utf8");
+  assert.match(connectionsSrc, /Finance/);
+  assert.match(connectionsSrc, /Pipedream/);
+  assert.match(workSrc, /Heartbeat|Autonomous Routines/);
+  assert.match(academySrc, /Run on my business/);
   assert.doesNotMatch(layoutSrc, /COO Workspace/);
   assert.doesNotMatch(layoutSrc, /to="\/dashboard"/);
   assert.doesNotMatch(layoutSrc, /className="sidebar"/);

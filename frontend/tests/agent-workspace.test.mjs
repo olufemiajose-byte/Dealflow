@@ -135,8 +135,13 @@ test("App routes '/' to AgentWorkspace and keeps operating records reachable", (
   assert.doesNotMatch(layoutSrc, /OPERATIONS|SELECT MARKETS|Campaigns|Dialer|Buyers/);
   assert.doesNotMatch(layoutSrc, /className="sidebar"/);
   assert.match(layoutSrc, /app-header/);
-  assert.match(workSrc, /to="\/pipeline"/);
-  assert.match(connectionsSrc, /to="\/pipeline"/);
+  assert.doesNotMatch(workSrc, /Operating modules/);
+  assert.doesNotMatch(workSrc, /to="\/pipeline"/);
+  assert.match(workSrc, /Autonomous Routines/);
+  assert.match(workSrc, /Execution history/);
+  assert.match(connectionsSrc, /Import CSV \/ Snapshot/);
+  assert.match(connectionsSrc, /Connect/);
+  assert.doesNotMatch(connectionsSrc, /to="\/pipeline"/);
 });
 
 test("cached chat histories persist across workspace unmount/remount per user/org scope", async () => {

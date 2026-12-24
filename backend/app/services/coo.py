@@ -10,9 +10,10 @@ from typing import Any
 
 from ..db import q, q1
 from ..role_config import get_role
-from .anthropic_client import complete, ai_available
+from .anthropic_client import ai_available, complete
 from .investigation import get_investigation, latest_finding
 from .knowledge import context_block
+from .llm import complete_chat, provider_status
 
 COO_TOOLS = [
     {
@@ -110,7 +111,8 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         (m["content"] for m in reversed(normalized) if m["role"] == "user"),
         next((str(m.get("content") or "") for m in reversed(messages) if m.get("role") == "user"), ""),
     )
-    if not ai_available() or not normalized:
+    live_model = ai_available() or provider_status()["active"] in {"openai", "xai"}
+    if not live_model or not normalized:
         return _mock_chat(org_id, last_user, normalized)
 
     knowledge = context_block(org_id, str(last_user)[:300], 6)
@@ -133,14 +135,17 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         f"COMPANY RECORDS:\n{_pipeline_context(org_id)}\n\n"
         f"ACCOUNT KNOWLEDGE:\n{knowledge}"
     )
-    result = complete(
-        org_id, user_id,
-        system=system,
-        messages=normalized,
-        tier="reasoning",
-        max_tokens=1500,
-        tools=COO_TOOLS,
-    )
+    if ai_available():
+        result = complete(
+            org_id, user_id,
+            system=system,
+            messages=normalized,
+            tier="reasoning",
+            max_tokens=1500,
+            tools=COO_TOOLS,
+        )
+    else:
+        result = complete_chat(org_id, user_id, system, normalized, tools=COO_TOOLS)
     proposed = []
     for call in result["tool_calls"]:
         action_type = TOOL_TO_ACTION.get(call["name"])
@@ -155,7 +160,7 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         text = "Here is what I propose. Confirm and I will write it."
     if not text:
         return _mock_chat(org_id, last_user, normalized)
-    return {"message": text, "proposed_actions": proposed}
+    return {"message": text, "proposed_actions": proposed, "provenance": _provenance()}
 
 
 def _action_label(tool: str, inp: dict) -> str:
@@ -262,11 +267,13 @@ def _investigation_reply(org_id: str, header: str) -> dict[str, Any] | None:
     detail = _latest_investigation(org_id)
     if not detail:
         return None
-    lines = [
-        header,
+    lines = []
+    if header:
+        lines.append(header)
+    lines.extend([
         detail.get("finding") or "No finding text is on file.",
         "Competing explanations:",
-    ]
+    ])
     for h in detail.get("hypotheses") or []:
         lines.append(f"- {h.get('status')}: {h.get('statement')}")
     missing = [
@@ -290,6 +297,7 @@ def _investigation_reply(org_id: str, header: str) -> dict[str, Any] | None:
                 "type": action.get("action_type") or "create_task",
                 "label": action.get("scope") or rec.get("title") or "Approve prepared intervention",
                 "payload": action.get("action_payload") or action.get("payload") or {},
+                "approval_id": str(action.get("id")),
             })
     return {"message": "\n".join(lines), "proposed_actions": proposed}
 
@@ -317,7 +325,7 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     direct_ref = _find_referenced_deal(open_deals, [{"role": "user", "content": last_user or ""}])
     asks_for_top = any(k in prompt for k in ("highest-priority", "highest priority", "top deal", "most urgent"))
     referenced = direct_ref or (None if asks_for_top else _find_referenced_deal(open_deals, messages or []))
-    header = "Grounded data mode (Anthropic API key not configured)."
+    header = ""
 
     if any(k in prompt for k in (
         "finding", "investigate", "inspect", "evidence", "constraint",
@@ -325,16 +333,18 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     )) or not prompt.strip():
         investigation_reply = _investigation_reply(org_id, header)
         if investigation_reply:
+            investigation_reply["provenance"] = _provenance()
             return investigation_reply
 
     if any(k in prompt for k in ("decision brief", "brief", "memo", "executive summary")):
         if not open_deals:
             return {
                 "message": (
-                    f"{header} Cannot draft a deal decision brief yet because your active pipeline is empty. "
+                    f"Cannot draft a deal decision brief yet because your active pipeline is empty. "
                     f"Open tasks due: {due['n']}. Add or import an active deal first."
                 ),
                 "proposed_actions": [],
+                "provenance": _provenance(),
             }
         focus = referenced or (stalled[0] if stalled else open_deals[0])
         total_value = sum(float(d.get("value") or 0) for d in open_deals)
@@ -348,7 +358,7 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
         body = "\n".join(brief_lines)
         title = f"Decision brief: {focus['title']}"
         return {
-            "message": f"{header}\n\n{body}\n\nConfirm below to save this brief to the deal record.",
+            "message": f"{body}\n\nConfirm below to save this brief to the deal record.",
             "proposed_actions": [
                 {
                     "type": "save_draft",
@@ -361,18 +371,20 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
                     },
                 }
             ],
+            "provenance": _provenance(),
         }
 
     if any(k in prompt for k in ("stalled", "blocked", "overdue", "heartbeat", "defect", "missing next action")):
         if not stalled:
             return {
                 "message": (
-                    f"{header} No active deals are currently stalled or missing a dated next action. "
+                    f"No active deals are currently stalled or missing a dated next action. "
                     f"Active deals tracked: {len(open_deals)}. Open tasks due today or earlier: {due['n']}."
                 ),
                 "proposed_actions": [],
+                "provenance": _provenance(),
             }
-        lines = [f"{header} Stalled decisions requiring an operator call ({len(stalled)} of {len(open_deals)} active deals):"]
+        lines = [f"Stalled decisions requiring an operator call ({len(stalled)} of {len(open_deals)} active deals):"]
         for d in stalled[:5]:
             lines.append(
                 f"- {d['title']} ({d['stage']}, {_format_money(d.get('value'))}, owner {d.get('owner') or 'unassigned'}): "
@@ -387,22 +399,23 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
                 "payload": {"deal_id": d["id"], "next_action": action_text, "due_in_days": 1},
             })
         lines.append("Confirm a proposed next action below to write and log it immediately.")
-        return {"message": "\n".join(lines), "proposed_actions": proposed}
+        return {"message": "\n".join(lines), "proposed_actions": proposed, "provenance": _provenance()}
 
     if any(k in prompt for k in ("next step", "next action", "propose", "move forward", "unblock", "what should")):
         if not open_deals:
             return {
                 "message": (
-                    f"{header} No active deals are in the pipeline to propose a next step on. "
+                    f"No active deals are in the pipeline to propose a next step on. "
                     f"Open tasks due: {due['n']}."
                 ),
                 "proposed_actions": [],
+                "provenance": _provenance(),
             }
         focus = referenced or (stalled[0] if stalled else open_deals[0])
         action_text = f"Confirm {focus['stage']} decision owner and target date for {focus['title']}"
         return {
             "message": (
-                f"{header} Highest-priority active deal: {focus['title']} ({focus['stage']}, "
+                f"Highest-priority active deal: {focus['title']} ({focus['stage']}, "
                 f"{_format_money(focus.get('value'))}, {_stall_reason(focus, today)}). "
                 f"Proposed next step: {action_text}. Confirm below to write and log it."
             ),
@@ -413,6 +426,7 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
                     "payload": {"deal_id": focus["id"], "next_action": action_text, "due_in_days": 1},
                 }
             ],
+            "provenance": _provenance(),
         }
 
     stage_counts: dict[str, int] = {}
@@ -423,12 +437,23 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     ) or "an empty pipeline"
     investigation_reply = _investigation_reply(org_id, header)
     if investigation_reply:
+        investigation_reply["provenance"] = _provenance()
         return investigation_reply
     return {
         "message": (
-            f"{header} From company records right now: you have {summary}. "
+            f"From company records right now: you have {summary}. "
             f"Open items missing a current next action: {len(stalled)}. Tasks due: {due['n']}. "
             "Ask me to inspect the current finding, propose a next step, or draft a decision brief."
         ),
         "proposed_actions": [],
+        "provenance": _provenance(),
+    }
+
+
+def _provenance() -> dict:
+    status = provider_status()
+    return {
+        "model": status["label"],
+        "provider": status["active"],
+        "data_source": "workspace records and investigation memory",
     }

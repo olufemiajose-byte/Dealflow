@@ -11,7 +11,9 @@ from typing import Any
 from ..db import q, q1, execute, jsonb
 from .audit import record
 from .connectors import workspace_data_mode
+from .funnel_diagnosis import diagnose_application_drop, evidence_from_records
 from .memory import list_facts, refresh_from_operating_data
+from .metrics import metric_map, recompute_metrics, source_record_count
 from .routing import route_capability
 
 
@@ -68,6 +70,10 @@ def run_investigation(
     cap = capability or route_capability(prompt or "constraint")
     facts = {f["fact_key"]: f for f in list_facts(org_id)}
     sample_finding = (facts.get("sample_funnel_finding") or {}).get("fact_value") or {}
+    live_records = source_record_count(org_id)
+    if live_records:
+        sample_finding = {}
+        recompute_metrics(org_id)
     deals = _active_deals(org_id)
     stalled = _stalled(deals)
     idle = _idle(deals)
@@ -125,7 +131,43 @@ def run_investigation(
         "evidence": [{"deal_id": str(d["id"]), "title": d["title"], "value": float(d.get("value") or 0)} for d in idle[:8]],
     })
 
-    if sample_finding.get("finding"):
+    diagnosis = None
+    if live_records:
+        records = q("select record_type, payload from source_records where org_id = %s", (org_id,))
+        evidence = evidence_from_records(records, metric_map(org_id))
+        if evidence.get("applications_before") is not None or evidence.get("applications_after") is not None:
+            diagnosis = diagnose_application_drop(evidence)
+        else:
+            metrics = metric_map(org_id)
+            collections = metrics.get("collections")
+            spend = metrics.get("ad_spend")
+            conversion = metrics.get("stage_conversion")
+            diagnosis = {
+                "binding_constraint": "live_metrics_review",
+                "finding": (
+                    f"Live workspace metrics: collections {_money(collections)}, ad spend {_money(spend)}, "
+                    f"stage conversion {conversion if conversion is not None else 'unavailable'}. "
+                    "Competing explanations are scored from imported or synced source records."
+                ),
+                "hypotheses": [
+                    {"statement": "Collections moved independently of acquisition spend.", "status": "supported" if collections and spend else "unknown", "rank": 1, "evidence": [{"collections": collections, "ad_spend": spend}]},
+                    {"statement": "Stage conversion is the binding constraint.", "status": "supported" if conversion is not None and conversion < 0.2 else "unknown", "rank": 2, "evidence": [{"stage_conversion": conversion}]},
+                    {"statement": "The current sources are insufficient to isolate a root cause.", "status": "unknown" if not collections else "rejected", "rank": 3, "evidence": [{"source_records": live_records}]},
+                ],
+                "impact_low": 0,
+                "impact_high": float(collections or 0) * 0.1,
+                "confidence": 0.58,
+            }
+
+    if diagnosis:
+        finding = diagnosis["finding"]
+        constraint = diagnosis["binding_constraint"]
+        impact_low = float(diagnosis.get("impact_low") or 0)
+        impact_high = float(diagnosis.get("impact_high") or 0)
+        confidence = float(diagnosis.get("confidence") or 0.55)
+        hypotheses = diagnosis["hypotheses"]
+        data_mode = workspace_data_mode(org_id)
+    elif sample_finding.get("finding"):
         finding = sample_finding["finding"]
         constraint = sample_finding.get("constraint") or "mobile_funnel_dropoff"
         impact_low = float(sample_finding.get("impact_low") or 40000)
@@ -235,7 +277,7 @@ def run_investigation(
     rec = None
     approval = None
     focus_pool = stalled or idle
-    if sample_finding.get("finding"):
+    if diagnosis or sample_finding.get("finding"):
         intervention = (
             "Reproduce the mobile form validation failure, reconcile analytics with CRM, and prepare a fix. "
             "Do not deploy a live website change without approval. Success is restored mobile qualified applications "
@@ -263,7 +305,7 @@ def run_investigation(
             (
                 org_id, rec["id"], user_id,
                 jsonb({"title": "Reproduce mobile funnel form failure and prepare the fix", "due_in_days": 2}),
-                "Create an internal task to reproduce the sample funnel failure.",
+                "Create an internal task to reproduce the funnel failure and prepare the fix.",
                 "Creates a workspace task. Does not change a live website, send email, or move money.",
             ),
         )
