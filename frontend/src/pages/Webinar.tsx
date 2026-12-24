@@ -33,7 +33,7 @@ export default function Webinar() {
       <section className="funnel-page briefing-page">
         <header className="funnel-page-head">
           <p className="public-kicker">Private briefing</p>
-          <h1>How to install an AI executive team into your business.</h1>
+          <h1>How to put a real operating partner into your business.</h1>
           <p className="funnel-subhead">
             Four industry demonstration chapters on the same platform. Simulations are labeled. No invented results, guarantees, or urgency.
           </p>
@@ -41,7 +41,7 @@ export default function Webinar() {
 
         <ol className="briefing-agenda">
           <li>Shared problems: fragmented data, missed opportunities, inefficient execution, owner dependency.</li>
-          <li>Why reactive AI and more software are insufficient.</li>
+          <li>Why waiting on another dashboard, or another hire alone, is not enough.</li>
           <li>Four industry demonstrations on the same platform.</li>
           <li>Approval-controlled execution and verification.</li>
           <li>Membership, named CSM, Academy, network, and realistic expectations.</li>

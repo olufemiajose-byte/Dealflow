@@ -68,7 +68,7 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   const landing = fs.readFileSync(path.join(frontendRoot, "src/pages/Landing.tsx"), "utf8");
   assert.match(landing, /An intelligent partner for your entire business/);
   assert.match(landing, /PRIVATE MEMBERSHIP · \$1,000 \/ MONTH|Private membership · \$1,000 \/ month/);
-  assert.match(landing, /DealFlow connects to your finance, CRM, ads, and operations/);
+  assert.match(landing, /DealFlow reads your real numbers across accounting, CRM, and ads/);
   assert.match(landing, /Run free diagnostic/);
   assert.match(landing, /Apply for membership/);
   assert.match(landing, /concierge-tabs|Industry preview/);
@@ -85,10 +85,10 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   assert.match(landing, /Straight talk &(?:amp;)? disclaimer/);
   assert.match(landing, /DealFlow Capabilities/);
   assert.match(landing, /Ask DealFlow/);
-  assert.match(landing, /Autonomous Heartbeat/);
+  assert.match(landing, /Daily Heartbeat|Autonomous Heartbeat/);
   assert.match(landing, /Apply in three minutes|Apply in 3 minutes/);
   assert.match(landing, /Everything you get when you join/);
-  assert.match(landing, /Executive Intelligence \(Not a Chatbot\)/);
+  assert.match(landing, /A partner for the business, not a chat window|Executive Intelligence \(Not a Chatbot\)/);
   assert.match(landing, /Not another AI tool\. Your next great hire\./);
   assert.match(landing, /What you get, and what you pay/);
   assert.match(landing, /How to justify \$12,000 a year/);
@@ -96,15 +96,16 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   assert.match(landing, /Understand/);
   assert.match(landing, /Implement/);
   assert.match(landing, /ProviderLogo/);
-  assert.match(landing, /Pipedream/);
-  assert.match(landing, /Composio/);
-  assert.match(landing, /1,000\+/);
+  assert.match(landing, /1,000\+ tools your team already runs on|1,000\+/);
   assert.match(landing, /\$1,000/);
-  assert.match(landing, /FAQ|Frequently asked|executive FAQs|Executive FAQs/);
+  assert.match(landing, /FAQ|Frequently asked|executive FAQs|Executive FAQs|Straight answers/);
   assert.match(landing, /Sam Okonkwo/);
-  assert.match(landing, /CEO, CFO, CRO, CMO, and COO lenses|Specialized CEO\/CFO\/CRO\/CMO\/COO lenses/);
+  assert.match(landing, /thinks like a CFO, sales director, and operator all at once/);
+  assert.match(landing, /funnelMedia|FunnelVideoSlot|Watch how DealFlow works in 3 minutes/);
+  assert.match(landing, /IcebergGraphic|gfx-iceberg/);
   assert.doesNotMatch(landing, /9 executive lenses/);
-  assert.match(landing, /Named CSM|customer-success|Named human CSM/);
+  assert.doesNotMatch(landing, /Pipedream|Composio|sandboxed Python|normalized finance|telemetry|materiality|CEO\/CFO\/CRO\/CMO\/COO lenses/);
+  assert.match(landing, /named CSM|Named Human CSM|customer-success/i);
   assert.doesNotMatch(landing, /The signed-in product is a chat workspace/);
   assert.doesNotMatch(landing, /testimonial|only 3 spots|limited seats/i);
 });
@@ -119,16 +120,16 @@ test("diagnostic, briefing, apply, and login follow the private-membership flow"
 
   assert.match(diagnostic, /primary objective|Primary objective/i);
   assert.match(diagnostic, /top constraint|Top constraint/i);
-  assert.match(diagnostic, /Verified Public Observations/);
-  assert.match(diagnostic, /Hypotheses Worth Investigating/);
-  assert.match(diagnostic, /Missing Private Data/);
-  assert.match(diagnostic, /Prioritized Opportunities/);
+  assert.match(diagnostic, /What public pages already show|Verified Public Observations/);
+  assert.match(diagnostic, /Possible reasons worth checking|Hypotheses Worth Investigating/);
+  assert.match(diagnostic, /Private numbers still needed|Missing Private Data/);
+  assert.match(diagnostic, /Where to look first|Prioritized Opportunities/);
   assert.match(diagnostic, /diagnostic-split/);
   assert.match(diagnostic, /\/briefing/);
   assert.match(diagnostic, /Apply for private membership/);
   assert.match(diagnostic, /Watch 4-industry briefing/);
 
-  assert.match(briefing, /How to Install an AI Executive Team Into Your Business|How to install an AI executive team into your business/i);
+  assert.match(briefing, /How to put a real operating partner into your business|How to install an AI executive team into your business/i);
   assert.match(briefing, /simulation|Sample preview/i);
   assert.match(briefing, /Roofing/);
   assert.match(briefing, /Apply/);

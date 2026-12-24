@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-24 — Funnel visuals, video slots, and owner-facing copy
+
+### Changed
+- Public funnel copy now uses owner English: cash collected, leaked leads, stalled proposals, and fixes that wait for a yes.
+- Landing visuals now include an illustrated iceberg, funnel waterfall, hub-and-spoke connections, live message threads, a five-part health scan, evidence bars, research radar, voice-call waveform, award plaques, and a cost scale bar.
+- Faceless video slots sit under the hero, at the top of Use Cases, and inside the price justification. Drop a URL in `frontend/src/data/funnelMedia.ts` to go live.
+
 ## 2026-12-24 — Long-form public membership funnel
 
 ### Changed

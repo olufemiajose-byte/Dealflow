@@ -7,7 +7,7 @@ const STEPS = ["Company", "Scale", "Constraint"];
 
 const EMPTY_BRIEF = {
   observations: ["Public observations appear here after the diagnostic runs."],
-  hypotheses: ["Hypotheses stay labeled until private systems are authorized."],
+  hypotheses: ["Possible reasons stay labeled until your private systems are connected."],
   missing: ["Private CRM records", "Accounting and collections", "Advertising accounts"],
   opportunities: [
     { title: "Investigate the stated objective", summary: "The brief prioritizes the owner’s objective before any recommendation to add spend." },
@@ -143,20 +143,20 @@ export default function Diagnostic() {
           <aside className="diagnostic-brief" aria-label="Executive brief">
             <p className="public-kicker">{result ? "Executive brief" : "Executive brief preview"}</p>
             <section className="brief-card">
-              <h2>Verified Public Observations</h2>
+              <h2>What public pages already show</h2>
               {observations.map((text: string, i: number) => <p key={i}>{text}</p>)}
             </section>
             <section className="brief-card">
-              <h2>Hypotheses Worth Investigating</h2>
+              <h2>Possible reasons worth checking</h2>
               {hypotheses.map((text: string, i: number) => <p key={i}>{text}</p>)}
             </section>
             <section className="brief-card">
-              <h2>Missing Private Data</h2>
+              <h2>Private numbers still needed</h2>
               <ul>{missing.map((m: string) => <li key={m}>{m}</li>)}</ul>
               <p className="public-note">Private CRM, advertising, and finance access is never claimed without authorization.</p>
             </section>
             <section className="brief-card">
-              <h2>Prioritized Opportunities</h2>
+              <h2>Where to look first</h2>
               {opportunities.map((opp: any, i: number) => (
                 <article key={opp.title} className="opp-card">
                   <button type="button" className="opp-toggle" onClick={() => setOpenOpp(openOpp === i ? null : i)}>

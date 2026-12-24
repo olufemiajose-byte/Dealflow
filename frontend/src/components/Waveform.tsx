@@ -11,6 +11,7 @@ export default function Waveform() {
     let frame = 0;
     let raf = 0;
 
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const draw = () => {
       const dpr = window.devicePixelRatio || 1;
       const width = canvas.clientWidth;
@@ -40,7 +41,7 @@ export default function Waveform() {
         ctx.fill();
       }
       frame += 1;
-      raf = window.requestAnimationFrame(draw);
+      if (!reduce) raf = window.requestAnimationFrame(draw);
     };
 
     raf = window.requestAnimationFrame(draw);
