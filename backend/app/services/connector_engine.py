@@ -75,11 +75,15 @@ def list_engine_connections(org_id: str) -> list[dict]:
             "select id, credential_kind, expires_at, updated_at from connection_credentials where org_id = %s and provider = %s",
             (org_id, row["provider"]),
         )
+        from .providers.capabilities import provider_capability
+        cap = provider_capability(row["provider"])
         out.append({
             **dict(row),
             "auth_modes": item.get("auth") or [],
             "oauth_ready": ready,
             "missing_env": missing,
+            "capability": cap,
+            "sync_mode": cap["sync_mode"],
             "callback_url": callback_url(row["provider"]),
             "adapter": {
                 "pipedream": bool(os.environ.get("PIPEDREAM_CLIENT_ID") and os.environ.get("PIPEDREAM_CLIENT_SECRET")),
@@ -228,6 +232,21 @@ def connect_api_key(org_id: str, user_id: str, provider: str, api_key: str, extr
     verified = verify_api_key(provider, api_key.strip(), extra)
     stored = _store_credentials(org_id, user_id, provider, "api_key", {"api_key": api_key.strip(), **(extra or {})})
     stored["verification"] = verified
+    if provider == "twilio":
+        phone = (extra or {}).get("from_number") or (extra or {}).get("phone")
+        msid = (extra or {}).get("messaging_service_sid")
+        if phone or msid:
+            execute(
+                """
+                insert into org_telephony (org_id, phone_e164, messaging_service_sid, updated_at)
+                values (%s, %s, %s, now())
+                on conflict (org_id) do update set
+                  phone_e164 = coalesce(excluded.phone_e164, org_telephony.phone_e164),
+                  messaging_service_sid = coalesce(excluded.messaging_service_sid, org_telephony.messaging_service_sid),
+                  updated_at = now()
+                """,
+                (org_id, phone, msid),
+            )
     return stored
 
 
@@ -339,15 +358,31 @@ def oauth_start(org_id: str, user_id: str, provider: str, adapter: str | None = 
     }
     if provider.startswith("google") or provider in {"gmail", "ga4"}:
         params["access_type"] = "offline"
-        params["scope"] = "openid email profile"
         params["prompt"] = "consent"
+        if provider == "gmail":
+            from .providers.gmail import gmail_scopes
+            params["scope"] = gmail_scopes()
+        elif provider == "ga4":
+            params["scope"] = "openid email profile https://www.googleapis.com/auth/analytics.readonly"
+        elif provider == "google_calendar":
+            params["scope"] = "openid email profile https://www.googleapis.com/auth/calendar.readonly"
+        elif provider == "google_drive":
+            params["scope"] = "openid email profile https://www.googleapis.com/auth/drive.readonly"
+        elif provider == "google_ads":
+            params["scope"] = "openid email profile https://www.googleapis.com/auth/adwords"
+        else:
+            params["scope"] = "openid email profile"
+    if provider == "hubspot":
+        params["scope"] = "crm.objects.contacts.read crm.objects.deals.read crm.objects.owners.read crm.schemas.deals.read sales-email-read"
+    if provider == "quickbooks":
+        params["scope"] = "com.intuit.quickbooks.accounting"
     url = f"{OAUTH_AUTHORIZE[provider]}?{urlencode(params)}"
     if os.environ.get("COMPOSIO_API_KEY") and not client_id:
         url = f"https://backend.composio.dev/api/v1/connectedAccounts?provider={provider}&state={state}"
     return {"ok": True, "authorize_url": url, "state": state, "callback_url": redirect, "simulated": False}
 
 
-def oauth_callback(provider: str, code: str | None, state: str | None, error: str | None = None) -> dict:
+def oauth_callback(provider: str, code: str | None, state: str | None, error: str | None = None, extra: dict | None = None) -> dict:
     if error:
         raise HTTPException(400, f"OAuth was not completed: {error}")
     if not code or not state:
@@ -377,6 +412,10 @@ def oauth_callback(provider: str, code: str | None, state: str | None, error: st
     if res.status_code >= 400:
         raise HTTPException(401, f"Provider rejected the OAuth code ({res.status_code}).")
     payload = res.json()
+    if extra:
+        payload.update({k: v for k, v in extra.items() if v})
+        if extra.get("realmId") and not payload.get("realm_id"):
+            payload["realm_id"] = extra["realmId"]
     if not payload.get("access_token"):
         raise HTTPException(401, "Provider did not return an access token.")
     expires = None
@@ -460,16 +499,38 @@ def _upsert_record(org_id: str, connection_id: str | None, provider: str, record
     return True
 
 
+def _maybe_refresh(org_id: str, provider: str, creds: dict) -> dict:
+    row = q1(
+        "select expires_at, credential_kind from connection_credentials where org_id = %s and provider = %s",
+        (org_id, provider),
+    )
+    if not row or row.get("credential_kind") != "oauth":
+        return creds
+    expires = row.get("expires_at")
+    if expires is None:
+        return creds
+    now = datetime.now(timezone.utc)
+    exp = expires if getattr(expires, "tzinfo", None) else expires.replace(tzinfo=timezone.utc)
+    if exp - now > timedelta(minutes=5):
+        return creds
+    if not creds.get("refresh_token"):
+        return creds
+    refresh_oauth(org_id, provider)
+    return load_credentials(org_id, provider) or creds
+
+
 def sync_connection(org_id: str, user_id: str, provider: str) -> dict:
     conn = q1("select * from connections where org_id = %s and provider = %s", (org_id, provider))
     if not conn or conn["status"] != "connected":
         raise HTTPException(409, "Connect and verify this provider before syncing.")
-    creds = load_credentials(org_id, provider) or {}
+    creds = _maybe_refresh(org_id, provider, load_credentials(org_id, provider) or {})
     inserted = 0
     fetched = 0
     error = None
+    cursor = conn.get("sync_cursor") or {}
+    next_cursor = cursor
     try:
-        records = _fetch_provider_records(provider, creds)
+        records, next_cursor = _fetch_provider_records(provider, creds, cursor)
         fetched = len(records)
         for rec in records:
             if _upsert_record(
@@ -487,40 +548,64 @@ def sync_connection(org_id: str, user_id: str, provider: str) -> dict:
         )
         raise HTTPException(502, f"Sync failed: {error}") from exc
     count = q1("select count(*) as n from source_records where org_id = %s and provider = %s", (org_id, provider))
+    from .providers.capabilities import provider_capability
+    cap = provider_capability(provider)
+    honest_note = None
+    if fetched == 0:
+        honest_note = (
+            "Sync completed and returned no records. DealFlow will not claim this provider synced data."
+            if cap["sync_mode"] != "none"
+            else "Deep sync is not implemented for this provider. Authentication is stored. CSV import remains available."
+        )
     execute(
         """
         update connections set last_synced_at = now(), last_sync_at = now(), synced_record_count = %s,
-          health = 'healthy', last_error = null
+          health = 'healthy', last_error = %s, sync_cursor = %s
         where id = %s
         """,
-        (int(count["n"]), conn["id"]),
+        (int(count["n"]), honest_note, jsonb(next_cursor or {}), conn["id"]),
     )
     recompute_metrics(org_id)
     record(org_id, user_id, "connection.synced", {"provider": provider, "inserted": inserted, "fetched": fetched})
-    return {"provider": provider, "fetched": fetched, "inserted": inserted, "synced_record_count": int(count["n"])}
+    return {
+        "provider": provider,
+        "fetched": fetched,
+        "inserted": inserted,
+        "synced_record_count": int(count["n"]),
+        "deep_sync": cap["deep_sync"],
+        "note": honest_note,
+    }
 
 
-def _fetch_provider_records(provider: str, creds: dict) -> list[dict]:
+def _fetch_provider_records(provider: str, creds: dict, cursor: dict | None = None) -> tuple[list[dict], dict]:
+    from .providers.gmail import fetch_gmail_records
+    from .providers.hubspot import fetch_hubspot_records
+    from .providers.quickbooks import fetch_quickbooks_records
+    from .providers.stripe import fetch_stripe_records
+
+    if provider == "stripe":
+        return fetch_stripe_records(creds, cursor)
+    if provider == "hubspot":
+        return fetch_hubspot_records(creds, cursor)
+    if provider == "quickbooks":
+        return fetch_quickbooks_records(creds, cursor)
+    if provider == "gmail":
+        return fetch_gmail_records(creds, cursor)
+
     api_key = creds.get("api_key") or creds.get("access_token")
     if not api_key:
-        return []
+        return [], cursor or {}
     headers = {"Authorization": f"Bearer {api_key}"}
     url = None
     auth = None
-    if provider == "stripe":
-        url = "https://api.stripe.com/v1/charges?limit=20"
-        auth = (api_key, "")
-        headers = {}
-    elif provider == "hubspot":
-        url = "https://api.hubapi.com/crm/v3/objects/contacts?limit=20"
-    elif provider == "close":
+    if provider == "close":
         url = "https://api.close.com/api/v1/lead/?_limit=20"
         auth = (api_key, "")
         headers = {}
     elif provider == "posthog":
         url = "https://app.posthog.com/api/projects/"
     else:
-        return []
+        return [], cursor or {}
     last_error = None
     for attempt in range(3):
         try:
@@ -532,7 +617,7 @@ def _fetch_provider_records(provider: str, creds: dict) -> list[dict]:
             if res.status_code >= 400:
                 raise HTTPException(502, f"Provider sync returned {res.status_code}")
             body = res.json()
-            return _normalize_sync(provider, body)
+            return _normalize_sync(provider, body), cursor or {}
         except httpx.HTTPError as exc:
             last_error = exc.__class__.__name__
     raise HTTPException(502, f"Provider sync failed after retries: {last_error}")

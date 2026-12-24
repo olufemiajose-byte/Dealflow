@@ -56,6 +56,43 @@ class Settings(BaseSettings):
 
     # Jobs
     cron_secret: str = ""
+    worker_poll_seconds: int = 60
+
+    # Credential encryption. CONNECTOR_SECRET is preferred; APP_SECRET is the fallback.
+    connector_secret: str = ""
+
+    # Chat fallbacks
+    openai_api_key: str = ""
+    xai_api_key: str = ""
+
+    # Telephony
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""
+    twilio_messaging_service_sid: str = ""
+    telephony_mock: bool = True
+
+    # Native OAuth apps
+    hubspot_client_id: str = ""
+    hubspot_client_secret: str = ""
+    quickbooks_client_id: str = ""
+    quickbooks_client_secret: str = ""
+    xero_client_id: str = ""
+    xero_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    slack_client_id: str = ""
+    slack_client_secret: str = ""
+    salesforce_client_id: str = ""
+    salesforce_client_secret: str = ""
+    notion_client_id: str = ""
+    notion_client_secret: str = ""
+    calendly_client_id: str = ""
+    calendly_client_secret: str = ""
 
     # Rate limits (requests per minute)
     rate_limit_per_ip: int = 240

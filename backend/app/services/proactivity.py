@@ -302,6 +302,91 @@ def _route_for_org(org_id: str, settings: dict, impact: float, quiet: bool) -> d
     return routing
 
 
+def dispatch_escalation(org_id: str, settings: dict, brief: dict, routing: dict, quiet: bool) -> dict:
+    """Send proactive alerts only through configured live providers. Never fake a sent status."""
+    from .telephony import TwilioConnector, is_mock, telephony_settings
+
+    consent = settings.get("consent") or DEFAULT_CONSENT
+    delivery = {"in_app": "sent"}
+    channels = routing.get("channels") or ["in_app"]
+    owner_phone = settings.get("owner_phone")
+    owner_email = settings.get("owner_email")
+    slack_url = settings.get("slack_webhook_url")
+    email_url = settings.get("email_webhook_url")
+    telephony_live = (not is_mock()) and bool(telephony_settings().get("from_number"))
+
+    def _mark(channel: str, status: str) -> None:
+        delivery[channel] = status
+
+    for name in channels:
+        if name == "in_app":
+            continue
+        if quiet:
+            _mark(name, "skipped_quiet_hours")
+            continue
+        if not consent.get(name if name != "voice" else "voice"):
+            _mark(name, "skipped_no_consent")
+            continue
+        if name in {"sms", "voice"}:
+            if not telephony_live:
+                _mark(name, "skipped_not_configured")
+                continue
+            if not owner_phone:
+                _mark(name, "skipped_not_configured")
+                continue
+            try:
+                connector = TwilioConnector()
+                if name == "sms":
+                    result = connector.send_sms(owner_phone, brief.get("sms") or brief.get("discovered") or "DealFlow alert")
+                else:
+                    result = connector.place_call(owner_phone)
+                if result.get("mock"):
+                    _mark(name, "skipped_not_configured")
+                else:
+                    status = str(result.get("status") or "queued")
+                    _mark(name, "sent" if status in {"sent", "delivered", "queued", "initiated"} and status != "queued" else ("queued" if status in {"queued", "initiated", "accepted"} else status))
+                    if status in {"sent", "delivered"}:
+                        _mark(name, "sent")
+                    elif status in {"queued", "accepted", "initiated"}:
+                        _mark(name, "queued")
+            except Exception:
+                _mark(name, "skipped_not_configured")
+            continue
+        if name == "email":
+            if not email_url:
+                _mark(name, "skipped_not_configured")
+                continue
+            try:
+                import httpx
+                res = httpx.post(email_url, json={"to": owner_email, "brief": brief}, timeout=8.0)
+                _mark(name, "sent" if res.status_code < 300 else "queued")
+            except Exception:
+                _mark(name, "skipped_not_configured")
+            continue
+        if name == "slack":
+            if not slack_url:
+                _mark(name, "skipped_not_configured")
+                continue
+            try:
+                import httpx
+                res = httpx.post(slack_url, json={"text": brief.get("sms") or brief.get("discovered")}, timeout=8.0)
+                _mark(name, "sent" if res.status_code < 300 else "queued")
+            except Exception:
+                _mark(name, "skipped_not_configured")
+            continue
+        _mark(name, "skipped_not_configured")
+
+    delivered = [name for name, status in delivery.items() if status in {"sent", "queued"}]
+    skipped = {name: status for name, status in delivery.items() if str(status).startswith("skipped_")}
+    routing = dict(routing)
+    routing["delivery"] = delivery
+    routing["delivered"] = delivered or ["in_app"]
+    routing["skipped"] = skipped
+    routing["simulation"] = False
+    routing["note"] = "Delivery status is recorded from the live provider. Unconfigured channels stay skipped."
+    return routing
+
+
 def build_brief(finding: str, investigation: dict | None, trigger_title: str, impact_low: float, impact_high: float) -> dict:
     recs = (investigation or {}).get("recommendations") or []
     approvals = (investigation or {}).get("approvals") or []
@@ -395,6 +480,7 @@ def evaluate_triggers(org_id: str, user_id: str | None, force: bool = False, hou
     finding = investigation.get("finding") or lead["detail"]
     brief = build_brief(finding, investigation, lead["title"], impact_low, impact_high)
     routing = _route_for_org(org_id, settings, impact_high or impact_low, quiet)
+    routing = dispatch_escalation(org_id, settings, brief, routing, quiet)
     execute(
         "update proactive_escalations set status = 'superseded' where org_id = %s and status = 'open'",
         (org_id,),

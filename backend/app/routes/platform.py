@@ -49,6 +49,8 @@ class ApiKeyIn(BaseModel):
     api_key: str = Field(min_length=8, max_length=400)
     account_sid: str | None = None
     host: str | None = None
+    from_number: str | None = None
+    messaging_service_sid: str | None = None
 
 
 class PermissionsIn(BaseModel):
@@ -323,9 +325,16 @@ def connection_adapter_start(provider: str, body: AdapterIn, user: CurrentUser =
 
 
 @router.get("/connections/{provider}/oauth/callback")
-def connection_oauth_callback(provider: str, code: str | None = None, state: str | None = None, error: str | None = None):
+def connection_oauth_callback(
+    provider: str,
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
     try:
-        oauth_callback(provider, code, state, error)
+        extra = {k: v for k, v in request.query_params.items() if k in {"realmId", "realm_id"}}
+        oauth_callback(provider, code, state, error, extra=extra)
         return RedirectResponse(url=f"/connections?connected={provider}", status_code=302)
     except HTTPException as exc:
         return RedirectResponse(url=f"/connections?oauth_error={exc.detail}", status_code=302)
@@ -338,7 +347,12 @@ def connection_oauth_refresh(provider: str, user: CurrentUser = Depends(get_curr
 
 @router.post("/connections/{provider}/connect-key")
 def connection_connect_key(provider: str, body: ApiKeyIn, user: CurrentUser = Depends(get_current_user)):
-    extra = {"account_sid": body.account_sid, "host": body.host}
+    extra = {
+        "account_sid": body.account_sid,
+        "host": body.host,
+        "from_number": body.from_number,
+        "messaging_service_sid": body.messaging_service_sid,
+    }
     return connect_api_key(user.org_id, user.id, provider, body.api_key, extra)
 
 
@@ -359,7 +373,8 @@ def connection_disconnect(provider: str, user: CurrentUser = Depends(get_current
 
 @router.post("/connections/{provider}/webhook")
 async def connection_webhook(provider: str, request: Request):
-    return {"ok": True, "provider": provider, "received": True}
+    from ..services.connection_webhooks import ingest_connection_webhook
+    return await ingest_connection_webhook(provider, request)
 
 
 @router.get("/academy/playbooks")

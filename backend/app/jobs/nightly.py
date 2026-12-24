@@ -15,10 +15,11 @@ from ..services import automations
 from ..services.briefing import build_briefing
 from ..services.kpi import snapshot_org
 from ..services.watch_rules import evaluate_org
-from ..services.connectors import sync_registry
+from ..services.connection_status import refresh_connection_status
 from ..services.investigation import run_investigation
 from ..services.membership import ensure_membership
 from ..services.memory import refresh_from_operating_data
+from ..services.proactivity import evaluate_triggers
 
 log = logging.getLogger("dealflow.nightly")
 
@@ -27,8 +28,9 @@ def run_for_org(org_id: str) -> dict:
     result = {"org_id": str(org_id)}
     result["watch_events_fired"] = evaluate_org(org_id)
     snapshot_org(org_id)
-    sync_registry(org_id)
+    refresh_connection_status(org_id)
     refresh_from_operating_data(org_id)
+    evaluate_triggers(org_id, None)
     ensure_membership(org_id)
     investigation = run_investigation(org_id, None, prompt="overnight diagnostic", trigger="nightly")
     result["investigation_id"] = str(investigation["id"]) if investigation else None

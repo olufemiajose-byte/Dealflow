@@ -34,7 +34,9 @@ def _signup(client):
 
 
 def test_health(client):
-    assert client.get("/api/health").json()["ok"] is True
+    body = client.get("/api/health").json()
+    assert body["ok"] is True
+    assert body["db"] == "ok"
 
 
 def test_public_funnel_and_auth_platform(client):

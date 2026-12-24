@@ -1,4 +1,4 @@
-"""DealFlow. The operating system for real estate businesses.
+"""DealFlow. An intelligent operating partner for established businesses.
 
 FastAPI application entry. One codebase, configuration not generation.
 """
@@ -39,7 +39,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="DealFlow",
-    description="The Operating System for Real Estate.",
+    description="DealFlow is an intelligent operating partner for established businesses.",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/api/docs",

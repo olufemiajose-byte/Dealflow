@@ -175,26 +175,42 @@ def run_playbook(org_id: str, user_id: str, playbook_id: str) -> dict:
     book = get_playbook(playbook_id)
     if not book:
         return {"error": "Unknown playbook"}
-    finance_ready = q1(
-        """
-        select count(*) as n from source_records
-        where org_id = %s and (provider in ('stripe','quickbooks','xero','csv_pnl','csv_stripe') or record_type in ('pnl','charge'))
-        """,
-        (org_id,),
-    )
-    if playbook_id == "forecast_cash" and not (finance_ready and int(finance_ready["n"]) > 0):
+    if playbook_id == "forecast_cash":
+        from .finance_engine import cash_forecast_13w
+        forecast = cash_forecast_13w(org_id)
         facts = list_facts(org_id)
+        if forecast.get("status") == "blocked":
+            result = {
+                "playbook": book,
+                "status": "blocked",
+                "finding": forecast["finding"],
+                "missing": forecast.get("missing") or ["quickbooks_or_xero", "bank_or_stripe_payouts"],
+                "facts": facts,
+                "weeks": [],
+            }
+            row = q1(
+                """
+                insert into academy_runs (org_id, user_id, playbook_id, status, result)
+                values (%s, %s, %s, 'blocked', %s) returning *
+                """,
+                (org_id, user_id, playbook_id, jsonb(result)),
+            )
+            return {"run": row, **result}
         result = {
             "playbook": book,
-            "status": "blocked",
-            "finding": "A numeric cash forecast requires accounting, bank, or payment data. Those connections are not authorized in this workspace.",
-            "missing": ["quickbooks_or_xero", "bank_or_stripe_payouts"],
+            "status": "completed",
+            "finding": forecast["finding"],
+            "weeks": forecast["weeks"],
+            "insights": forecast["insights"],
+            "starting_cash": forecast["starting_cash"],
+            "low_cash_weeks": forecast["low_cash_weeks"],
+            "collections": forecast["collections"],
             "facts": facts,
         }
         row = q1(
             """
             insert into academy_runs (org_id, user_id, playbook_id, status, result)
-            values (%s, %s, %s, 'blocked', %s) returning *
+            values (%s, %s, %s, 'completed', %s) returning *
             """,
             (org_id, user_id, playbook_id, jsonb(result)),
         )

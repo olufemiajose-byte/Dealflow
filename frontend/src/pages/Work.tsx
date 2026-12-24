@@ -245,7 +245,7 @@ export default function Work() {
               <p>{inv.finding}</p>
               <p className="page-sub">{inv.created_at ? new Date(inv.created_at).toLocaleString() : ""}</p>
             </div>
-            <span className="pill dim">{inv.data_mode === "sample" ? "Sample workspace" : inv.data_mode === "imported" ? "Imported snapshot" : "Live records"}</span>
+            <span className="pill dim">{inv.data_mode === "sample" ? "Sample workspace" : inv.data_mode === "csv" || inv.data_mode === "imported" ? "CSV snapshot" : inv.data_mode === "live" ? "Live records" : "No live records"}</span>
           </button>
         ))}
         {detail && openId && (

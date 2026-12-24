@@ -1,7 +1,9 @@
 """Public app configuration for the frontend. Only what a browser needs."""
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from ..config import get_settings
+from ..db import q1
 
 router = APIRouter(prefix="/api", tags=["config"])
 
@@ -22,4 +24,10 @@ def app_config():
 
 @router.get("/health")
 def health():
-    return {"ok": True}
+    try:
+        row = q1("select 1 as ok")
+        if not row:
+            return JSONResponse({"ok": False, "db": "unreachable"}, status_code=503)
+        return {"ok": True, "db": "ok"}
+    except Exception:
+        return JSONResponse({"ok": False, "db": "unreachable"}, status_code=503)

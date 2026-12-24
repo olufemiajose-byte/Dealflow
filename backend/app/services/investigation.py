@@ -11,7 +11,9 @@ from typing import Any
 from ..db import q, q1, execute, jsonb
 from .audit import record
 from .connectors import workspace_data_mode
+from .finance_engine import cash_forecast_13w, collections_snapshot, email_latency, pipeline_analysis
 from .funnel_diagnosis import diagnose_application_drop, evidence_from_records
+from .llm import complete_chat, provider_status
 from .memory import list_facts, refresh_from_operating_data
 from .metrics import metric_map, recompute_metrics, source_record_count
 from .routing import route_capability
@@ -69,10 +71,12 @@ def run_investigation(
     refresh_from_operating_data(org_id)
     cap = capability or route_capability(prompt or "constraint")
     facts = {f["fact_key"]: f for f in list_facts(org_id)}
+    data_mode = workspace_data_mode(org_id)
     sample_finding = (facts.get("sample_funnel_finding") or {}).get("fact_value") or {}
     live_records = source_record_count(org_id)
-    if live_records:
+    if data_mode != "sample":
         sample_finding = {}
+    if live_records:
         recompute_metrics(org_id)
     deals = _active_deals(org_id)
     stalled = _stalled(deals)
@@ -118,12 +122,31 @@ def run_investigation(
         "rank": 5,
         "evidence": [{"unvalued_deals": len(unvalued), "active_deals": len(deals)}],
     })
-    hypotheses.append({
-        "statement": "Cash, ads, or accounting deterioration is the primary constraint.",
-        "status": "unknown",
-        "rank": 6,
-        "evidence": [{"note": "Accounting, bank, ads, and payment systems are not connected. This hypothesis cannot be confirmed or rejected from current sources."}],
-    })
+    finance = collections_snapshot(org_id)
+    pipeline_live = pipeline_analysis(org_id)
+    email = email_latency(org_id)
+    finance_connected = bool((facts.get("finance_connected") or {}).get("fact_value", {}).get("value"))
+    if finance.get("has_finance_records"):
+        cash_constraint = finance["failed_payments"] > 0 or finance["ar_aging"].get("d90_plus", 0) > 0
+        hypotheses.append({
+            "statement": "Cash, ads, or accounting deterioration is the primary constraint.",
+            "status": "supported" if cash_constraint else "rejected",
+            "rank": 6,
+            "evidence": [{
+                "gross_collections": finance["gross_collections"],
+                "net_collections": finance["net_collections"],
+                "failed_payments": finance["failed_payments"],
+                "ar_aging": finance["ar_aging"],
+                "mrr": finance["mrr"],
+            }],
+        })
+    else:
+        hypotheses.append({
+            "statement": "Cash, ads, or accounting deterioration is the primary constraint.",
+            "status": "unknown",
+            "rank": 6,
+            "evidence": [{"note": "Accounting, bank, ads, and payment records are not present. This hypothesis cannot be confirmed or rejected from current sources.", "finance_connected": finance_connected}],
+        })
     hypotheses.append({
         "statement": "Follow-up latency is the constraint: active deals have not moved in seven days.",
         "status": "supported" if idle else "rejected",
@@ -139,24 +162,56 @@ def run_investigation(
             diagnosis = diagnose_application_drop(evidence)
         else:
             metrics = metric_map(org_id)
-            collections = metrics.get("collections")
+            collections = finance.get("net_collections") or metrics.get("collections")
             spend = metrics.get("ad_spend")
-            conversion = metrics.get("stage_conversion")
+            conversion = pipeline_live.get("win_rate") if pipeline_live.get("win_rate") is not None else metrics.get("stage_conversion")
+            stalled_value = pipeline_live.get("stalled_value") or stalled_value
+            competing = [
+                {
+                    "statement": "Collections moved independently of acquisition spend.",
+                    "status": "supported" if collections and spend else "unknown",
+                    "rank": 1,
+                    "evidence": [{"collections": collections, "ad_spend": spend, "failed_payments": finance.get("failed_payments")}],
+                },
+                {
+                    "statement": "Stage conversion is the binding constraint.",
+                    "status": "supported" if conversion is not None and conversion < 0.2 else "unknown",
+                    "rank": 2,
+                    "evidence": [{"stage_conversion": conversion, "stalled_value": pipeline_live.get("stalled_value")}],
+                },
+                {
+                    "statement": "Failed payments or aged receivables are suppressing cash.",
+                    "status": "supported" if finance.get("failed_payments") or (finance.get("ar_aging") or {}).get("d90_plus") else "unknown" if not finance.get("has_finance_records") else "rejected",
+                    "rank": 3,
+                    "evidence": [{"failed_payments": finance.get("failed_payments"), "ar_aging": finance.get("ar_aging")}],
+                },
+                {
+                    "statement": "Unanswered email threads are delaying conversion.",
+                    "status": "supported" if email.get("unanswered_threads") else "unknown" if not email.get("has_gmail_records") else "rejected",
+                    "rank": 4,
+                    "evidence": [email],
+                },
+                {
+                    "statement": "The current sources are insufficient to isolate a root cause.",
+                    "status": "unknown" if not collections else "rejected",
+                    "rank": 5,
+                    "evidence": [{"source_records": live_records, "data_mode": data_mode}],
+                },
+            ]
+            finding_bits = [
+                f"Computed net collections {_money(collections)}.",
+                f"Failed payments {_money(finance.get('failed_payments'))}.",
+                f"Stalled pipeline value {_money(pipeline_live.get('stalled_value'))}.",
+            ]
+            if email.get("has_gmail_records"):
+                finding_bits.append(f"Unanswered email threads: {email.get('unanswered_threads')}.")
             diagnosis = {
                 "binding_constraint": "live_metrics_review",
-                "finding": (
-                    f"Live workspace metrics: collections {_money(collections)}, ad spend {_money(spend)}, "
-                    f"stage conversion {conversion if conversion is not None else 'unavailable'}. "
-                    "Competing explanations are scored from imported or synced source records."
-                ),
-                "hypotheses": [
-                    {"statement": "Collections moved independently of acquisition spend.", "status": "supported" if collections and spend else "unknown", "rank": 1, "evidence": [{"collections": collections, "ad_spend": spend}]},
-                    {"statement": "Stage conversion is the binding constraint.", "status": "supported" if conversion is not None and conversion < 0.2 else "unknown", "rank": 2, "evidence": [{"stage_conversion": conversion}]},
-                    {"statement": "The current sources are insufficient to isolate a root cause.", "status": "unknown" if not collections else "rejected", "rank": 3, "evidence": [{"source_records": live_records}]},
-                ],
-                "impact_low": 0,
-                "impact_high": float(collections or 0) * 0.1,
-                "confidence": 0.58,
+                "finding": " ".join(finding_bits) + " Competing explanations were scored from source records.",
+                "hypotheses": competing,
+                "impact_low": float(finance.get("failed_payments") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.1,
+                "impact_high": float(finance.get("failed_payments") or 0) + float((finance.get("ar_aging") or {}).get("d90_plus") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.25,
+                "confidence": 0.64,
             }
 
     if diagnosis:
@@ -167,7 +222,7 @@ def run_investigation(
         confidence = float(diagnosis.get("confidence") or 0.55)
         hypotheses = diagnosis["hypotheses"]
         data_mode = workspace_data_mode(org_id)
-    elif sample_finding.get("finding"):
+    elif data_mode == "sample" and sample_finding.get("finding"):
         finding = sample_finding["finding"]
         constraint = sample_finding.get("constraint") or "mobile_funnel_dropoff"
         impact_low = float(sample_finding.get("impact_low") or 40000)
@@ -257,8 +312,8 @@ def run_investigation(
                 {"source": "dealflow.pipeline", "active_deals": len(deals), "pipeline_value": pipeline_value},
                 {"source": "dealflow.heartbeat", "stalled_deals": len(stalled), "stalled_value": stalled_value},
                 {"source": "dealflow.activity", "idle_deals": len(idle), "idle_value": idle_value},
-                {"source": "dealflow.connections", "finance": "not_connected", "ads": "not_connected"},
-                {"source": "sample.funnel", "sample_finding": bool(sample_finding.get("finding"))},
+                {"source": "dealflow.connections", "finance": finance, "email": email, "pipeline": {"stalled_count": pipeline_live.get("stalled_count")}},
+                {"source": "sample.funnel", "sample_finding": bool(data_mode == "sample" and sample_finding.get("finding"))},
             ]),
             data_mode, date.today() + timedelta(days=7),
         ),
@@ -347,8 +402,42 @@ def run_investigation(
             ),
         )
 
+    if provider_status()["active"] != "grounded" and user_id:
+        synthesized = _synthesize(org_id, user_id, finding, hypotheses, finance, pipeline_live, data_mode)
+        if synthesized:
+            execute(
+                "update investigations set finding = %s, updated_at = now() where id = %s and org_id = %s",
+                (synthesized, inv["id"], org_id),
+            )
+
     record(org_id, user_id, "investigation.prepared", {"investigation_id": str(inv["id"]), "capability": cap})
     return get_investigation(org_id, str(inv["id"]))
+
+
+def _synthesize(org_id: str, user_id: str, finding: str, hypotheses: list[dict], finance: dict, pipeline: dict, data_mode: str) -> str | None:
+    try:
+        result = complete_chat(
+            org_id, user_id,
+            system=(
+                "You are DealFlow investigation synthesis. Use only the computed facts provided. "
+                "Separate confirmed facts from assumptions. Do not invent dollar amounts. "
+                "If data is missing, say so. Keep the sample $40,000 to $65,000 story out of non-sample workspaces."
+            ),
+            messages=[{
+                "role": "user",
+                "content": (
+                    f"Data mode: {data_mode}\nDeterministic finding: {finding}\n"
+                    f"Finance: {finance}\nPipeline: {pipeline}\nHypotheses: {hypotheses}"
+                ),
+            }],
+            max_tokens=4000,
+        )
+        text = (result.get("text") or "").strip()
+        if text and "40000" not in text.replace(",", "") and "$40,000" not in text:
+            return text
+        return text or None
+    except Exception:
+        return None
 
 
 def get_investigation(org_id: str, investigation_id: str) -> dict[str, Any] | None:

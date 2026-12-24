@@ -27,7 +27,7 @@ backend/tests/    RLS cross-tenant proof, heartbeat, role config, DataTree tests
 frontend/         React app (dark V4 theme, feature-gated navigation)
 migrations/       SQL migrations, applied in order by scripts/migrate.py
 scripts/          migrate.py, seed_demo.py
-render.yaml       Render blueprint: web service + nightly cron
+render.yaml       Render blueprint: web service + always-on worker + nightly cron
 ```
 
 ## Run locally, from scratch
@@ -82,7 +82,8 @@ cd backend && python -m app.jobs.nightly
 2. **Migrate**: locally, set `DATABASE_URL` to the Supabase connection string and run `python scripts/migrate.py`.
 3. **Auth**: in Supabase Auth settings, enable Email and Google providers. Copy the project URL, anon key, service role key, and JWT secret (Settings, API).
 4. **Render**: create a Blueprint from this repo; `render.yaml` defines the web service and the nightly cron. Fill the `sync: false` env vars: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `MAPBOX_TOKEN`, `SENTRY_DSN_BACKEND`, `SENTRY_DSN_FRONTEND`, and `DATATREE_API_KEY` when you have it (flip `DATATREE_MOCK` to `false` then).
-5. **Verify**: `curl https://<your-app>.onrender.com/api/health` returns `{"ok": true}`. Sign up, complete the interview, land in your configured workspace with the first briefing waiting.
+5. **Verify**: `curl https://<your-app>.onrender.com/api/health` returns `{"ok": true, "db": "ok"}`. Sign up, complete the interview, land in your configured workspace with the first briefing waiting.
+6. **Worker**: Render runs `python -m app.worker` as a dedicated background service for heartbeat, overnight sync, token refresh, and trigger evaluation.
 
 ## Security posture
 

@@ -118,6 +118,8 @@ export function AgentWorkspaceView({
           {finding?.finding ? (
             <article className="concierge-finding">
               {dataMode === "sample" && <p className="concierge-sample">Sample workspace</p>}
+              {dataMode === "csv" && <p className="concierge-sample">CSV snapshot</p>}
+              {dataMode === "none" && <p className="concierge-sample">No live records connected</p>}
               <p className="proactive-why">
                 Surfaced by {pulse?.trigger_source || "Overnight Diagnostic"}
                 {(finding.impact_low != null || finding.impact_high != null) && (
@@ -321,7 +323,7 @@ export default function AgentWorkspace() {
   const [dash, setDash] = useState<DashboardSnapshot | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [finding, setFinding] = useState<any>(null);
-  const [dataMode, setDataMode] = useState<string>("live");
+  const [dataMode, setDataMode] = useState<string>("none");
   const [connections, setConnections] = useState<any[]>([]);
   const [executions, setExecutions] = useState<any[]>([]);
   const [csmName, setCsmName] = useState<string>("");
@@ -333,7 +335,7 @@ export default function AgentWorkspace() {
     api.get("/api/billing/status").then(setBilling).catch(() => {});
     api.get("/api/intelligence/home").then((home) => {
       setFinding(home.finding);
-      setDataMode(home.data_mode || "live");
+      setDataMode(home.data_mode || "none");
       setConnections(home.connections || []);
       setPulse(home.pulse || home.proactivity?.pulse || null);
       setProactivity(home.proactivity || null);
