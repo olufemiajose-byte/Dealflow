@@ -1,9 +1,11 @@
-// Public front door. One membership promise, industry entry points, diagnostic,
-// application, and briefing. Auth stays on this page so existing sign-in works.
+// Public front door. Black editorial membership page with a live-looking
+// preview of the chat-first Intelligence workspace.
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, setToken } from "../api";
 import { useSession } from "../store";
+import BrandMark from "../components/BrandMark";
+import Waveform from "../components/Waveform";
 
 const VERTICALS = [
   { slug: "roofing", label: "Roofing", line: "Investigate where estimates and job profit are lost." },
@@ -11,6 +13,66 @@ const VERTICALS = [
   { slug: "agency", label: "Agencies", line: "Revenue grows, but profit does not." },
   { slug: "professional-services", label: "Professional services", line: "Know what needs attention before the day starts." },
 ];
+
+function WorkspacePreview() {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sent, setSent] = useState("");
+
+  return (
+    <div className="preview-shell" aria-label="DealFlow Intelligence workspace preview">
+      <div className="preview-chrome">
+        <span className="preview-brand">DealFlow</span>
+        <nav>
+          <span className="on">Intelligence</span>
+          <span>Work</span>
+          <span>Connections</span>
+        </nav>
+      </div>
+      <div className="preview-body">
+        <Waveform />
+        <h2 className="preview-greeting">Good morning.</h2>
+        <article className="intel-finding">
+          <p className="intel-finding-text">
+            Collections fell while ad spend stayed stable. Mobile qualified applications dropped after a funnel release.
+          </p>
+          <button type="button" className="ghost small intel-disclose" onClick={() => setOpen((v) => !v)}>
+            {open ? "Hide evidence" : "View evidence"}
+          </button>
+          {open && (
+            <div className="intel-evidence">
+              <p><span className="pill dim">supported</span> Mobile form drop-off after the funnel release.</p>
+              <p><span className="pill dim">rejected</span> Sales conversion deteriorated.</p>
+              <p className="intel-impact">Preview only. Sample workspace, not a live company.</p>
+            </div>
+          )}
+        </article>
+        {sent && <p className="preview-reply">DealFlow: I can investigate that against connected records after you sign in.</p>}
+        <form
+          className="preview-composer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draft.trim()) return;
+            setSent(draft.trim());
+            setDraft("");
+          }}
+        >
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            placeholder="Ask DealFlow anything…"
+            aria-label="Preview composer"
+          />
+          <button className="send-orb" type="submit" aria-label="Send">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+              <path d="M12 19V5M6 11l6-6 6 6" />
+            </svg>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
 
 export default function Landing() {
   const { refresh, config } = useSession();
@@ -42,7 +104,7 @@ export default function Landing() {
   return (
     <div className="public-shell">
       <header className="public-top">
-        <Link to="/" className="public-brand">Deal<span>Flow</span></Link>
+        <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
           <Link to="/diagnostic">Diagnostic</Link>
           <Link to="/webinar">Briefing</Link>
@@ -52,18 +114,22 @@ export default function Landing() {
         </nav>
       </header>
 
-      <section className="public-hero">
-        <p className="public-kicker">Private membership for established owners</p>
-        <h1>An intelligent partner for your entire business.</h1>
-        <p className="public-lead">
-          DealFlow investigates the company, identifies what needs to happen next, and helps implement it
-          with a named customer-success lead. It is not a chatbot, CRM, or coaching program.
-        </p>
-        <div className="public-cta">
-          <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
-          <Link to="/apply" className="public-btn">Apply for membership</Link>
+      <section className="public-hero public-hero-split">
+        <div>
+          <p className="public-kicker">Private membership for established owners</p>
+          <h1>An intelligent partner for your entire business.</h1>
+          <p className="public-lead">
+            DealFlow investigates the company, identifies what needs to happen next, and helps implement it
+            with a named customer-success lead. The signed-in product is a chat workspace, with evidence
+            revealed only when you ask for it.
+          </p>
+          <div className="public-cta">
+            <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
+            <Link to="/apply" className="public-btn">Apply for membership</Link>
+          </div>
+          <p className="public-note">Flagship membership is $1,000 per month. No invented results, testimonials, or scarcity.</p>
         </div>
-        <p className="public-note">Flagship membership is $1,000 per month. No invented results, testimonials, or scarcity.</p>
+        <WorkspacePreview />
       </section>
 
       <section className="public-section">

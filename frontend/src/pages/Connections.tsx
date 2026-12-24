@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 
 export default function Connections() {
@@ -24,6 +25,9 @@ export default function Connections() {
             <div>
               <strong>{c.display_name}</strong>
               <p className="page-sub">{c.category} · {(c.capabilities || []).join(", ")}</p>
+              <p className="page-sub">
+                Read {c.permissions?.read ? "allowed" : "not granted"} · Write {c.permissions?.write ? "approval required" : "not granted"}
+              </p>
               <p>{c.detail}</p>
             </div>
             <div className="platform-actions">
@@ -35,6 +39,19 @@ export default function Connections() {
           </div>
         ))}
       </div>
+      <section className="platform-block" style={{ marginTop: 28 }}>
+        <h2>Operating records</h2>
+        <p className="page-sub">Pipeline, contacts, documents, and market tools remain available here.</p>
+        <div className="ws-chip-links">
+          <Link to="/pipeline" className="pill dim">Pipeline</Link>
+          <Link to="/contacts" className="pill dim">Contacts</Link>
+          <Link to="/documents" className="pill dim">Documents</Link>
+          <Link to="/markets" className="pill dim">Markets</Link>
+          <Link to="/map" className="pill dim">Map</Link>
+          <Link to="/messages" className="pill dim">Messages</Link>
+          <Link to="/dialer" className="pill dim">Dialer</Link>
+        </div>
+      </section>
     </div>
   );
 }

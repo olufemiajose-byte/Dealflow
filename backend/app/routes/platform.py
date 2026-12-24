@@ -29,9 +29,12 @@ def intelligence_home(user: CurrentUser = Depends(get_current_user)):
     refresh_from_operating_data(user.org_id)
     facts = list_facts(user.org_id)
     stalled_now = next((f["fact_value"].get("value") for f in facts if f["fact_key"] == "stalled_deal_count"), None)
+    sample_finding = next((f for f in facts if f["fact_key"] == "sample_funnel_finding"), None)
     finding = latest_finding(user.org_id)
     stale = True
-    if finding:
+    if finding and sample_finding:
+        stale = finding.get("binding_constraint") != "mobile_funnel_dropoff"
+    elif finding:
         evidence = finding.get("evidence") or []
         recorded = next((e.get("stalled_deals") for e in evidence if isinstance(e, dict) and "stalled_deals" in e), None)
         stale = recorded != stalled_now

@@ -1,4 +1,5 @@
 import { Link, useParams } from "react-router-dom";
+import BrandMark from "../components/BrandMark";
 
 const COPY: Record<string, { title: string; line: string; points: string[] }> = {
   roofing: {
@@ -49,7 +50,7 @@ export default function Vertical() {
   return (
     <div className="public-shell">
       <header className="public-top">
-        <Link to="/" className="public-brand">Deal<span>Flow</span></Link>
+        <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
           <Link to="/diagnostic">Diagnostic</Link>
           <Link to="/apply">Apply</Link>

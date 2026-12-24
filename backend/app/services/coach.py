@@ -33,7 +33,7 @@ def _retrieve(role_key: str, query: str, limit: int = 2) -> list[dict]:
 
 def coach_chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
     profile = q1("select role_key from profiles where org_id = %s and user_id = %s", (org_id, user_id)) or {}
-    role_key = profile.get("role_key") or "land_investor"
+    role_key = profile.get("role_key") or "established_operator"
     last_user = next((m.get("content", "") for m in reversed(messages) if m.get("role") == "user"), "")
 
     sections = _retrieve(role_key, str(last_user))

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import BrandMark from "../components/BrandMark";
 
 const STEPS = ["Identity", "Company", "Fit"];
 
@@ -38,7 +39,7 @@ export default function Apply() {
   return (
     <div className="public-shell">
       <header className="public-top">
-        <Link to="/" className="public-brand">Deal<span>Flow</span></Link>
+        <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
           <Link to="/">Home</Link>
           <Link to="/diagnostic">Diagnostic</Link>

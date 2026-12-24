@@ -3,8 +3,8 @@
 
     python scripts/seed_demo.py
 
-Creates four orgs (land, wholesaler, broker, multifamily), each with a user
-(password: demo-password-1), contacts, properties, deals across stages,
+Creates the default Meridian Advisory sample company plus optional industry
+skill-pack orgs. Each has a user (password: demo-password-1), contacts, deals,
 tasks, activities, campaigns, and a first briefing. Idempotent by email:
 existing demo users are skipped.
 """
@@ -32,6 +32,32 @@ from app.services.watch_rules import evaluate_org  # noqa: E402
 PASSWORD = "demo-password-1"
 
 DEMOS = [
+    {
+        "email": "demo@dealflow.app", "name": "Maya Chen", "org": "Meridian Advisory",
+        "role": "established_operator",
+        "profile": {
+            "markets": ["United States"],
+            "goals": {"twelve_month": "Grow collected revenue from 12.4M to 16M without adding owner hours"},
+            "experience_level": "established", "team_size": "48 employees",
+            "capital_range": "12.4M revenue", "bottleneck": "collections fell while ad spend stayed stable",
+            "acquisition_strategy": "paid search, referrals, and a mobile application funnel",
+            "exit_strategy": "owner approval required for live website, spend, and outbound changes",
+            "buy_box": {},
+        },
+        "contacts": [
+            ("Priya", "Shah", "client"), ("Owen", "Hart", "client"),
+            ("Lila", "Nguyen", "client"), ("Marcus", "Cole", "client"),
+        ],
+        "deals": [
+            ("Northwind retainer expansion", "qualification", 180000, 62, "referral"),
+            ("Helios implementation", "offer", 240000, 71, "paid_search"),
+            ("Aperture annual renewal", "negotiation", 96000, 78, "referral"),
+            ("Sable operations engagement", "opportunity", 120000, 55, "paid_search"),
+            ("Keel collected engagement", "closed_won", 88000, 90, "referral"),
+        ],
+        "campaign": ("Q4 demand programs", "email"),
+        "sample_finding": True,
+    },
     {
         "email": "demo-land@dealflow.app", "name": "Lena Fields", "org": "Fields Land Co",
         "role": "land_investor",
@@ -190,7 +216,7 @@ def seed_one(demo: dict) -> None:
             """,
             (
                 org_id, title, demo["role"], stage, status, value, score, round(score / 100, 2),
-                "Call the seller back" if stale else "Advance to the next stage",
+                ("Follow up with the client" if demo["role"] == "established_operator" else "Call the seller back") if stale else "Advance to the next stage",
                 (date.today() - timedelta(days=1)) if stale else date.today() + timedelta(days=2),
                 user_id, channel, prop_id, contact_id,
                 (date.today() - timedelta(days=9)) if stale else date.today(),
@@ -202,14 +228,32 @@ def seed_one(demo: dict) -> None:
         )
         if stage in ("contract", "due_diligence"):
             execute(
-                "insert into tasks (org_id, deal_id, title, due_date, assigned_user_id, source) values (%s, %s, 'Confirm title order', current_date, %s, 'automation')",
-                (org_id, deal["id"], user_id),
+                "insert into tasks (org_id, deal_id, title, due_date, assigned_user_id, source) values (%s, %s, %s, current_date, %s, 'automation')",
+                (org_id, deal["id"], "Confirm proposal follow-up" if demo["role"] == "established_operator" else "Confirm title order", user_id),
             )
     name, channel = demo["campaign"]
     execute(
         "insert into campaigns (org_id, channel, name, status, stats) values (%s, %s, %s, 'active', %s)",
         (org_id, channel, name, jsonb({"sent": 1200, "responses": 31})),
     )
+    if demo.get("sample_finding"):
+        from app.services.memory import upsert_fact
+        upsert_fact(str(org_id), "annual_revenue", {"value": 12400000, "employees": 48, "industry": "professional services"}, "sample.company", 0.9)
+        upsert_fact(
+            str(org_id),
+            "sample_funnel_finding",
+            {
+                "finding": (
+                    "Collections fell while ad spend stayed stable. Mobile qualified applications dropped after "
+                    "a funnel release. Estimated $40,000 to $65,000 monthly collection potential."
+                ),
+                "constraint": "mobile_funnel_dropoff",
+                "impact_low": 40000,
+                "impact_high": 65000,
+            },
+            "sample.funnel",
+            0.7,
+        )
     snapshot_org(str(org_id))
     evaluate_org(str(org_id))
     build_briefing(str(org_id), str(user_id))

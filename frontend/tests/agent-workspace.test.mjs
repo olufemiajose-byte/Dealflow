@@ -69,7 +69,7 @@ test("buildChatHistory retains prior assistant answers even when actions array i
   ]);
 });
 
-test("AgentWorkspaceView renders primary COO chat, operator starters, and grounded links", async () => {
+test("AgentWorkspaceView renders chat-first Intelligence without KPI clutter", async () => {
   const { AgentWorkspaceView } = await loadTsModule(
     "src/pages/AgentWorkspace.tsx",
     "agent-workspace",
@@ -82,43 +82,61 @@ test("AgentWorkspaceView renders primary COO chat, operator starters, and ground
       React.createElement(AgentWorkspaceView, {
         orgName: "Apex Capital Holdings",
         roleLabel: "Commercial Operator",
+        userName: "Avery Chen",
         dash: {
           metrics: { pipeline_value: 8250000, new_opportunities_7d: 3 },
           defects: [{ id: "deal-1", title: "Cedar Ridge 42ac" }],
           tasks_due: [{ id: "task-1", title: "Approve LOI revision" }],
-          recent_activity: [
-            {
-              type: "ai_action",
-              summary: "Next action set: Confirm title clearance",
-              deal_title: "Cedar Ridge 42ac",
-              created_at: "2026-12-07T12:00:00Z",
-            },
-          ],
+          recent_activity: [],
         },
+        finding: {
+          finding: "Cedar Ridge 42ac is missing a dated next action.",
+          hypotheses: [{ id: "h1", status: "leading", statement: "Follow-up stalled after qualification." }],
+          impact_low: 180000,
+          impact_high: 240000,
+        },
+        dataMode: "sample",
+        connections: [{ id: "c1", display_name: "Pipeline", status: "connected" }],
         onRefresh: () => {},
       }),
     ),
   );
 
-  assert.match(html, /COO Workspace/);
-  assert.match(html, /Identify stalled decisions/);
-  assert.match(html, /Propose a next step/);
-  assert.match(html, /Draft a decision brief/);
-  assert.match(html, /Cedar Ridge 42ac/);
-  assert.match(html, /Next action set: Confirm title clearance/);
-  assert.match(html, /href="\/dashboard"/);
-  assert.match(html, /href="\/pipeline"/);
-  assert.match(html, /Map \(optional\)/);
+  assert.match(html, /Good (morning|afternoon|evening), Avery/);
+  assert.match(html, /Cedar Ridge 42ac is missing a dated next action/);
+  assert.match(html, /View evidence/);
+  assert.match(html, /Ask DealFlow anything/);
+  assert.match(html, /Inspect finding/);
+  assert.match(html, /Run playbook/);
+  assert.match(html, /Connectors &amp; agents/);
+  assert.doesNotMatch(html, /ACTIVE PIPELINE|STALLED DECISIONS|TASKS DUE|NEW \(7D\)/);
+  assert.doesNotMatch(html, /COO Workspace/);
+  assert.doesNotMatch(html, /Live Ops/);
+  assert.doesNotMatch(html, /LAND INVESTOR|Land Investor/);
+  assert.doesNotMatch(html, /href="\/dashboard"/);
 });
 
-test("App routes '/' to AgentWorkspace and keeps '/dashboard' discoverable", () => {
+test("App routes '/' to AgentWorkspace and keeps operating records reachable", () => {
   const appSrc = fs.readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
   const layoutSrc = fs.readFileSync(path.join(frontendRoot, "src/components/Layout.tsx"), "utf8");
+  const workSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Work.tsx"), "utf8");
+  const connectionsSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Connections.tsx"), "utf8");
 
   assert.match(appSrc, /<Route path="\/" element=\{<AgentWorkspace \/>\} \/>/);
   assert.match(appSrc, /<Route path="\/dashboard" element=\{<Dashboard \/>\} \/>/);
-  assert.match(layoutSrc, /COO Workspace/);
-  assert.match(layoutSrc, /to="\/dashboard"/);
+  assert.match(layoutSrc, /Intelligence/);
+  assert.match(layoutSrc, /Work/);
+  assert.match(layoutSrc, /Connections/);
+  assert.match(layoutSrc, /Academy/);
+  assert.match(layoutSrc, /Network/);
+  assert.match(layoutSrc, /Membership/);
+  assert.doesNotMatch(layoutSrc, /COO Workspace/);
+  assert.doesNotMatch(layoutSrc, /to="\/dashboard"/);
+  assert.doesNotMatch(layoutSrc, /OPERATIONS|SELECT MARKETS|Campaigns|Dialer|Buyers/);
+  assert.doesNotMatch(layoutSrc, /className="sidebar"/);
+  assert.match(layoutSrc, /app-header/);
+  assert.match(workSrc, /to="\/pipeline"/);
+  assert.match(connectionsSrc, /to="\/pipeline"/);
 });
 
 test("cached chat histories persist across workspace unmount/remount per user/org scope", async () => {
@@ -239,35 +257,14 @@ test("parseMessageBlocks and formatActionMeta structure assistant replies and wr
   ]);
 });
 
-test("AgentWorkspaceView renders inspector tabs and per-deal COO trigger", async () => {
-  const { AgentWorkspaceView } = await loadTsModule(
-    "src/pages/AgentWorkspace.tsx",
-    "agent-workspace-tabs",
-  );
-
-  const html = renderToStaticMarkup(
-    React.createElement(
-      MemoryRouter,
-      { initialEntries: ["/"] },
-      React.createElement(AgentWorkspaceView, {
-        orgName: "Apex Capital Holdings",
-        roleLabel: "Commercial Operator",
-        dash: {
-          metrics: { pipeline_value: 8250000, new_opportunities_7d: 3 },
-          defects: [{ id: "deal-1", title: "Cedar Ridge 42ac" }],
-          tasks_due: [{ id: "task-1", title: "Approve LOI revision", deal_title: "Cedar Ridge 42ac" }],
-          recent_activity: [],
-        },
-        config: { ai_mock: true, datatree_mock: true },
-        billing: { configured: false, plan: "founder" },
-        onRefresh: () => {},
-      }),
-    ),
-  );
-
-  assert.match(html, /Live Ops/);
-  assert.match(html, /Skills/);
-  assert.match(html, /Tools/);
-  assert.match(html, /Ask COO/);
-  assert.match(html, /Approve LOI revision/);
+test("design tokens stay monochrome and the public landing includes a workspace preview", () => {
+  const css = fs.readFileSync(path.join(frontendRoot, "src/theme.css"), "utf8");
+  const landing = fs.readFileSync(path.join(frontendRoot, "src/pages/Landing.tsx"), "utf8");
+  assert.match(css, /--bg: #09090b/);
+  assert.match(css, /--card: #141416/);
+  assert.match(css, /--ivory: #f5f0e8/);
+  assert.doesNotMatch(css, /#10b981|#34d399|#059669/);
+  assert.match(landing, /WorkspacePreview/);
+  assert.match(landing, /DealFlow/);
+  assert.doesNotMatch(landing, /Deal<span>Flow<\/span>/);
 });

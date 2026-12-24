@@ -58,6 +58,16 @@ def execute_approved(user, approval_id: str) -> dict:
                 },
             })
             status = "completed"
+        elif approval["action_type"] == "create_task":
+            result = execute_action(user, {
+                "type": "create_task",
+                "payload": {
+                    "title": payload.get("title") or "Prepared intervention",
+                    "due_in_days": payload.get("due_in_days", 2),
+                    "deal_id": payload.get("deal_id"),
+                },
+            })
+            status = "completed"
         else:
             result = {"ok": False, "error": "Unsupported action type"}
             status = "blocked"
@@ -105,6 +115,14 @@ def verify_execution(org_id: str, execution_id: str) -> dict:
                 """,
                 (org_id, rec["investigation_id"] if rec else None, execution_id, notes),
             )
+    elif approval and approval["action_type"] == "create_task" and execution["status"] == "completed":
+        title = (approval.get("action_payload") or {}).get("title")
+        task = q1(
+            "select id from tasks where org_id = %s and title = %s order by created_at desc limit 1",
+            (org_id, title),
+        )
+        verified = bool(task)
+        notes = "Workspace task is present." if verified else "Prepared task was not found after execution."
     execute(
         "update executions set verified = %s, verification_notes = %s, verified_at = now() where id = %s and org_id = %s",
         (verified, notes, execution_id, org_id),
@@ -114,8 +132,12 @@ def verify_execution(org_id: str, execution_id: str) -> dict:
 
 
 def list_work(org_id: str) -> dict:
+    from .connectors import workspace_data_mode
+    investigations = q_safe("select * from investigations where org_id = %s order by created_at desc limit 30", org_id)
+    if workspace_data_mode(org_id) == "sample":
+        investigations = [row for row in investigations if row.get("data_mode") == "sample" or row.get("binding_constraint") == "mobile_funnel_dropoff"]
     return {
-        "investigations": q_safe("select * from investigations where org_id = %s order by created_at desc limit 30", org_id),
+        "investigations": investigations,
         "approvals": q_safe("select * from approvals where org_id = %s order by created_at desc limit 30", org_id),
         "executions": q_safe("select * from executions where org_id = %s order by created_at desc limit 30", org_id),
         "outcomes": q_safe("select * from outcomes where org_id = %s order by measured_at desc limit 30", org_id),

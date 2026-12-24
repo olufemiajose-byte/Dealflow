@@ -1,8 +1,8 @@
 # DealFlow
 
-An intelligent partner for established businesses, with a chat-first operating workspace, investigation-to-outcome work, connections, Academy, network, and membership. The existing real-estate operating modules remain available inside the signed-in workspace.
+An intelligent partner for established businesses. DealFlow is a horizontal autonomous operating partner for $1M to $50M owners, with a $1,000 monthly private membership. Land investing is one optional industry skill pack, not the product identity.
 
-One codebase. Ten roles. Five pillars (Select Markets, Marketing, Acquire, Sell, Manage), one pipeline, one AI. Onboarding configures the software that exists: it unlocks what each operator needs and hides what they do not.
+Signed-in navigation is Intelligence, Work, Connections, Academy, Network, and Membership.
 
 ## The heartbeat
 
@@ -59,6 +59,7 @@ Demo data (four orgs, one per deep role, password `demo-password-1`):
 
 ```bash
 python scripts/seed_demo.py
+# demo@dealflow.app is the default sample company, Meridian Advisory.
 # demo-land@dealflow.app, demo-wholesale@dealflow.app,
 # demo-broker@dealflow.app, demo-multifamily@dealflow.app
 ```

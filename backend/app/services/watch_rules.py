@@ -26,7 +26,7 @@ def _fire(org_id: str, rule_key: str, deal_id: str | None = None, contact_id: st
 
 def evaluate_org(org_id: str) -> int:
     profile = q1("select role_key, exit_strategy from profiles where org_id = %s and completed_at is not null limit 1", (org_id,))
-    role_key = profile["role_key"] if profile else "land_investor"
+    role_key = profile["role_key"] if profile else "established_operator"
     fired = 0
     for rule in watch_rules_for(role_key):
         key = rule["key"]

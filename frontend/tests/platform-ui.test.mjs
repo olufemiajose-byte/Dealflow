@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("signed-in navigation keeps the chat workspace and adds membership spaces", () => {
+test("signed-in navigation is Intelligence, Work, Connections, Academy, Network, Membership", () => {
   const appSrc = fs.readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
   const layoutSrc = fs.readFileSync(path.join(frontendRoot, "src/components/Layout.tsx"), "utf8");
   assert.match(appSrc, /<Route path="\/" element=\{<AgentWorkspace \/>\} \/>/);
@@ -15,8 +15,11 @@ test("signed-in navigation keeps the chat workspace and adds membership spaces",
   assert.match(appSrc, /path="\/academy"/);
   assert.match(appSrc, /path="\/network"/);
   assert.match(appSrc, /path="\/membership"/);
-  assert.match(layoutSrc, /COO Workspace/);
+  assert.match(layoutSrc, /Intelligence/);
   assert.match(layoutSrc, /Connections/);
+  assert.doesNotMatch(layoutSrc, /COO Workspace/);
+  assert.doesNotMatch(layoutSrc, /to="\/dashboard"/);
+  assert.doesNotMatch(layoutSrc, /className="sidebar"/);
 });
 
 test("public funnel routes exist without requiring a session", () => {

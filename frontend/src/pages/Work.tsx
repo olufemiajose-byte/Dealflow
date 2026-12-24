@@ -40,7 +40,7 @@ export default function Work() {
       <div className="page-head">
         <div>
           <h1>Work</h1>
-          <div className="page-sub">Investigations, approvals, executions, and verified outcomes.</div>
+          <div className="page-sub">Execution: investigations, approvals, and verified outcomes.</div>
         </div>
         <button className="primary" onClick={investigate}>Run investigation</button>
       </div>
@@ -84,8 +84,8 @@ export default function Work() {
               <p key={h.id}><span className="pill dim">{h.status}</span> {h.statement}</p>
             ))}
             <p className="page-sub">
-              Estimated pipeline impact: ${Number(detail.impact_low || 0).toLocaleString()}–${Number(detail.impact_high || 0).toLocaleString()}.
-              This is recorded pipeline exposure, not collected cash.
+              Estimated impact: ${Number(detail.impact_low || 0).toLocaleString()}–${Number(detail.impact_high || 0).toLocaleString()}.
+              This is recorded exposure, not collected cash.
             </p>
           </div>
         )}

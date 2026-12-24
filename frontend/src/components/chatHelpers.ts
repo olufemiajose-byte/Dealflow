@@ -22,16 +22,16 @@ export interface OperatorStarter {
 }
 
 export const CHAT_INTROS: Record<"coo" | "coach", string> = {
-  coo: "I am your COO. Ask about the pipeline, identify stalled decisions, propose next steps, or draft a decision brief. I will propose every write for your confirmation and log it in DealFlow.",
-  coach: "I am your Coach, trained on the operating playbooks for your identity plus the SOPs you upload. Ask me how: offer math, follow-up cadence, dispo, due diligence, cold calling, any of it.",
+  coo: "I am DealFlow. I investigate the business, test competing explanations, and prepare the next intervention. Every write waits for your confirmation.",
+  coach: "I am the Academy guide. Ask how to run a strategy on this business: constraint, profit, cash, funnel, sales, or owner dependency.",
 };
 
 export const OPERATOR_STARTERS: OperatorStarter[] = [
   {
     id: "stalled_decisions",
-    label: "Identify stalled decisions",
-    description: "Surface active deals missing a dated next action or overdue, with proposed fixes.",
-    prompt: "Identify stalled decisions in my active pipeline, list the deals missing a current next action or overdue, and propose fixes.",
+    label: "Inspect finding",
+    description: "Review the current investigated finding and competing explanations.",
+    prompt: "Inspect the current investigated finding, list competing explanations, and say what evidence is still missing.",
   },
   {
     id: "propose_next_step",

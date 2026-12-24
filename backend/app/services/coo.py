@@ -11,6 +11,7 @@ from typing import Any
 from ..db import q, q1
 from ..role_config import get_role
 from .anthropic_client import complete, ai_available
+from .investigation import get_investigation, latest_finding
 from .knowledge import context_block
 
 COO_TOOLS = [
@@ -103,7 +104,7 @@ def normalize_messages(messages: list[dict], limit: int = 24) -> list[dict[str, 
 
 def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
     profile = q1("select * from profiles where org_id = %s and user_id = %s", (org_id, user_id)) or {}
-    role = get_role(profile.get("role_key") or "land_investor")
+    role = get_role(profile.get("role_key") or "established_operator")
     normalized = normalize_messages(messages, limit=24)
     last_user = next(
         (m["content"] for m in reversed(normalized) if m["role"] == "user"),
@@ -114,21 +115,22 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
 
     knowledge = context_block(org_id, str(last_user)[:300], 6)
     system = (
-        "You are the AI COO inside DealFlow, the operating system this user runs their real estate "
-        "business on. You are their operating partner, not support. You answer from the live data below, "
+        "You are DealFlow, an autonomous executive intelligence and execution partner for an established "
+        "business. You are not a chatbot, CRM, or coaching program. You answer from the live data below, "
         "you propose concrete writes through tools, and you never invent records or numbers.\n\n"
-        "Register: calm, direct, operator. No hype. Periods and commas only, never em dashes or en dashes.\n"
+        "Register: calm, direct, executive. No hype. Periods and commas only, never em dashes or en dashes.\n"
         "When the user asks you to do something that changes data, call the matching tool. The UI asks the "
         "user to confirm before anything commits, so propose decisively.\n"
-        "For established operators, prioritize identifying stalled decisions, proposing the highest-leverage "
-        "next step, and drafting concise decision briefs grounded strictly in the live pipeline below.\n"
-        "The heartbeat rule: every deal must carry a score, an owner, a probability, and a next action with "
-        "a due date. If you see a violation, say so and propose the fix.\n\n"
+        "Prioritize the binding constraint, competing explanations, quantified impact, and the next "
+        "approved intervention. Distinguish sample workspace data from live connectors.\n"
+        "Every material opportunity must carry an owner and a dated next action. If you see a violation, "
+        "say so and propose the fix.\n\n"
         f"USER PROFILE: role {profile.get('role_key')}, goals {profile.get('goals')}, "
         f"bottleneck {profile.get('bottleneck')}, markets {profile.get('markets')}, "
         f"buy box {profile.get('buy_box')}.\n"
         f"ROLE LANGUAGE: stages are labeled {role.get('stage_labels')}.\n\n"
-        f"LIVE PIPELINE:\n{_pipeline_context(org_id)}\n\n"
+        f"CURRENT INVESTIGATION:\n{_investigation_context(org_id)}\n\n"
+        f"COMPANY RECORDS:\n{_pipeline_context(org_id)}\n\n"
         f"ACCOUNT KNOWLEDGE:\n{knowledge}"
     )
     result = complete(
@@ -229,6 +231,69 @@ def _find_referenced_deal(deals: list[dict[str, Any]], messages: list[dict[str, 
     return None
 
 
+def _latest_investigation(org_id: str) -> dict[str, Any] | None:
+    try:
+        latest = latest_finding(org_id)
+        if not latest:
+            return None
+        return get_investigation(org_id, str(latest["id"])) or latest
+    except Exception:
+        return None
+
+
+def _investigation_context(org_id: str) -> str:
+    detail = _latest_investigation(org_id)
+    if not detail:
+        return "No investigation is on file yet."
+    lines = [
+        f"Finding: {detail.get('finding')}",
+        f"Constraint: {detail.get('binding_constraint')}",
+        f"Impact: {detail.get('impact_low')} to {detail.get('impact_high')}",
+        f"Data mode: {detail.get('data_mode')}",
+    ]
+    for h in detail.get("hypotheses") or []:
+        lines.append(f"- {h.get('status')}: {h.get('statement')}")
+    for rec in detail.get("recommendations") or []:
+        lines.append(f"Recommendation: {rec.get('title')}. {rec.get('summary') or ''}")
+    return "\n".join(lines)
+
+
+def _investigation_reply(org_id: str, header: str) -> dict[str, Any] | None:
+    detail = _latest_investigation(org_id)
+    if not detail:
+        return None
+    lines = [
+        header,
+        detail.get("finding") or "No finding text is on file.",
+        "Competing explanations:",
+    ]
+    for h in detail.get("hypotheses") or []:
+        lines.append(f"- {h.get('status')}: {h.get('statement')}")
+    missing = [
+        h.get("statement")
+        for h in (detail.get("hypotheses") or [])
+        if h.get("status") in ("unknown", "unresolved")
+    ]
+    if missing:
+        lines.append("Evidence still missing: " + " ".join(missing))
+    else:
+        lines.append("Evidence still missing: live finance, ads, and analytics connections are not authorized in this workspace.")
+    recs = detail.get("recommendations") or []
+    proposed = []
+    if recs:
+        rec = recs[0]
+        lines.append(f"Prepared intervention: {rec.get('title')}. Approval is required before any write.")
+        approvals = [a for a in (detail.get("approvals") or []) if a.get("status") == "pending"]
+        if approvals:
+            action = approvals[0]
+            proposed.append({
+                "type": action.get("action_type") or "create_task",
+                "label": action.get("scope") or rec.get("title") or "Approve prepared intervention",
+                "payload": action.get("action_payload") or action.get("payload") or {},
+            })
+    return {"message": "\n".join(lines), "proposed_actions": proposed}
+
+
 def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | None = None) -> dict[str, Any]:
     today = date.today()
     deals = q(
@@ -253,6 +318,14 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     asks_for_top = any(k in prompt for k in ("highest-priority", "highest priority", "top deal", "most urgent"))
     referenced = direct_ref or (None if asks_for_top else _find_referenced_deal(open_deals, messages or []))
     header = "Grounded data mode (Anthropic API key not configured)."
+
+    if any(k in prompt for k in (
+        "finding", "investigate", "inspect", "evidence", "constraint",
+        "collection", "funnel", "ad spend", "what needs attention",
+    )) or not prompt.strip():
+        investigation_reply = _investigation_reply(org_id, header)
+        if investigation_reply:
+            return investigation_reply
 
     if any(k in prompt for k in ("decision brief", "brief", "memo", "executive summary")):
         if not open_deals:
@@ -348,11 +421,14 @@ def _mock_chat(org_id: str, last_user: str, messages: list[dict[str, str]] | Non
     summary = ", ".join(
         f"{n} in {stage}" for stage, n in sorted(stage_counts.items(), key=lambda x: -x[1])[:5]
     ) or "an empty pipeline"
+    investigation_reply = _investigation_reply(org_id, header)
+    if investigation_reply:
+        return investigation_reply
     return {
         "message": (
-            f"{header} From live data right now: you have {summary}. "
-            f"Stalled decisions missing a current next action: {len(stalled)}. Tasks due: {due['n']}. "
-            "Ask me to identify stalled decisions, propose a next step, or draft a decision brief."
+            f"{header} From company records right now: you have {summary}. "
+            f"Open items missing a current next action: {len(stalled)}. Tasks due: {due['n']}. "
+            "Ask me to inspect the current finding, propose a next step, or draft a decision brief."
         ),
         "proposed_actions": [],
     }

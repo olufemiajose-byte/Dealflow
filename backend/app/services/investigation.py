@@ -11,7 +11,7 @@ from typing import Any
 from ..db import q, q1, execute, jsonb
 from .audit import record
 from .connectors import workspace_data_mode
-from .memory import refresh_from_operating_data
+from .memory import list_facts, refresh_from_operating_data
 from .routing import route_capability
 
 
@@ -66,6 +66,8 @@ def run_investigation(
 ) -> dict[str, Any]:
     refresh_from_operating_data(org_id)
     cap = capability or route_capability(prompt or "constraint")
+    facts = {f["fact_key"]: f for f in list_facts(org_id)}
+    sample_finding = (facts.get("sample_funnel_finding") or {}).get("fact_value") or {}
     deals = _active_deals(org_id)
     stalled = _stalled(deals)
     idle = _idle(deals)
@@ -123,8 +125,40 @@ def run_investigation(
         "evidence": [{"deal_id": str(d["id"]), "title": d["title"], "value": float(d.get("value") or 0)} for d in idle[:8]],
     })
 
-    if not deals:
-        finding = "No active pipeline records are available, so DealFlow cannot yet identify a material operating constraint from connected data."
+    if sample_finding.get("finding"):
+        finding = sample_finding["finding"]
+        constraint = sample_finding.get("constraint") or "mobile_funnel_dropoff"
+        impact_low = float(sample_finding.get("impact_low") or 40000)
+        impact_high = float(sample_finding.get("impact_high") or 65000)
+        confidence = 0.62
+        hypotheses = [
+            {
+                "statement": "Mobile qualified applications declined after a funnel release, reducing collections while ad spend stayed stable.",
+                "status": "supported",
+                "rank": 1,
+                "evidence": [{"source": "sample.funnel", "note": "Sample workspace. Not a live analytics connection."}],
+            },
+            {
+                "statement": "Sales conversion deteriorated and is the primary cause of the collection decline.",
+                "status": "rejected",
+                "rank": 2,
+                "evidence": [{"source": "sample.crm", "note": "Sample sales conversion held steady."}],
+            },
+            {
+                "statement": "The decline is a tracking-only failure rather than lost applications.",
+                "status": "unknown",
+                "rank": 3,
+                "evidence": [{"source": "sample.analytics", "note": "Live GA4 and CRM reconciliation require authorized connections."}],
+            },
+            {
+                "statement": "A shift in traffic mix explains the collection decline.",
+                "status": "rejected",
+                "rank": 4,
+                "evidence": [{"source": "sample.ads", "note": "Sample ad spend remained stable."}],
+            },
+        ]
+    elif not deals:
+        finding = "No active operating records are available, so DealFlow cannot yet identify a material constraint from connected data."
         constraint = "insufficient_operating_data"
         impact_low = impact_high = 0
         confidence = 0.35
@@ -182,6 +216,7 @@ def run_investigation(
                 {"source": "dealflow.heartbeat", "stalled_deals": len(stalled), "stalled_value": stalled_value},
                 {"source": "dealflow.activity", "idle_deals": len(idle), "idle_value": idle_value},
                 {"source": "dealflow.connections", "finance": "not_connected", "ads": "not_connected"},
+                {"source": "sample.funnel", "sample_finding": bool(sample_finding.get("finding"))},
             ]),
             data_mode, date.today() + timedelta(days=7),
         ),
@@ -200,7 +235,39 @@ def run_investigation(
     rec = None
     approval = None
     focus_pool = stalled or idle
-    if focus_pool:
+    if sample_finding.get("finding"):
+        intervention = (
+            "Reproduce the mobile form validation failure, reconcile analytics with CRM, and prepare a fix. "
+            "Do not deploy a live website change without approval. Success is restored mobile qualified applications "
+            "and collected revenue against the historical rate."
+        )
+        rec = q1(
+            """
+            insert into recommendations (
+              org_id, investigation_id, title, intervention, owner_label, success_metric, review_at, requires_approval, status
+            ) values (%s, %s, %s, %s, %s, %s, %s, true, 'prepared') returning *
+            """,
+            (
+                org_id, inv["id"], "Prepare the mobile funnel fix", intervention,
+                "Owner",
+                "Mobile qualified applications and collected revenue",
+                date.today() + timedelta(days=7),
+            ),
+        )
+        approval = q1(
+            """
+            insert into approvals (
+              org_id, recommendation_id, requested_by, action_type, action_payload, scope, consequences, status
+            ) values (%s, %s, %s, 'create_task', %s, %s, %s, 'pending') returning *
+            """,
+            (
+                org_id, rec["id"], user_id,
+                jsonb({"title": "Reproduce mobile funnel form failure and prepare the fix", "due_in_days": 2}),
+                "Create an internal task to reproduce the sample funnel failure.",
+                "Creates a workspace task. Does not change a live website, send email, or move money.",
+            ),
+        )
+    elif focus_pool:
         focus = focus_pool[0]
         remaining = max(len(focus_pool) - 1, 0)
         intervention = (

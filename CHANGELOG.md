@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-24 — Concierge Intelligence and horizontal identity
+
+### Changed
+- Default product identity is a horizontal operating partner for established businesses. Land investing remains an optional skill pack.
+- Default sample workspace is Meridian Advisory, a labeled $12.4M professional-services company.
+- Signed-in shell uses a thin header instead of a left sidebar.
+- Intelligence home follows the Concierge layout: waveform, greeting, one finding, floating composer, and suggestion pills.
+- Connections catalog covers the Section V business stack with honest not-connected states.
+- Academy playbooks cover constraint, profit, revenue recovery, marketing, sales, 13-week cash, owner dependency, website diagnosis, and executive meeting prep.
+
 ## 2026-12-24 — Platform increment
 
 ### Added

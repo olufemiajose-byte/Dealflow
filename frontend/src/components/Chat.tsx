@@ -36,6 +36,7 @@ interface ChatProps {
   roleLabel?: string;
   externalPrompt?: ExternalPrompt | null;
   onExternalPromptHandled?: () => void;
+  hideWelcome?: boolean;
 }
 
 const STARTER_ICONS: Record<string, React.ReactNode> = {
@@ -101,6 +102,7 @@ export default function Chat({
   roleLabel,
   externalPrompt,
   onExternalPromptHandled,
+  hideWelcome = false,
 }: ChatProps) {
   const session = useSession();
   const toast = session?.toast || (() => {});
@@ -114,6 +116,7 @@ export default function Chat({
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [executingKey, setExecutingKey] = useState<string | null>(null);
+  const [voiceNote, setVoiceNote] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   const lastHandledPromptId = useRef<number | null>(null);
 
@@ -182,6 +185,27 @@ export default function Chat({
     void sendPrompt(input, mode);
   }
 
+  function startVoice() {
+    const w = window as any;
+    const Speech = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!Speech) {
+      setVoiceNote("Voice input is not available in this browser. Type the request instead.");
+      return;
+    }
+    const rec = new Speech();
+    rec.lang = "en-US";
+    rec.interimResults = false;
+    rec.onresult = (ev: any) => {
+      const said = ev.results?.[0]?.[0]?.transcript;
+      if (said) setInput((cur) => (cur ? `${cur} ${said}` : said));
+      setVoiceNote("");
+    };
+    rec.onerror = () => setVoiceNote("Voice input stopped. Type the request instead.");
+    rec.onend = () => setVoiceNote((cur) => (cur === "Listening…" ? "" : cur));
+    setVoiceNote("Listening…");
+    rec.start();
+  }
+
   function resetThread() {
     if (busy) return;
     setMsgs(mode, () => [{ role: "assistant", content: CHAT_INTROS[mode], isIntro: true }]);
@@ -215,14 +239,14 @@ export default function Chat({
 
   const isWorkspace = variant === "workspace";
   const hasConfig = Object.keys(config).length > 0;
-  const aiStatusTone = !hasConfig ? "dim" : config.ai_mock ? "amber" : "emerald";
+  const aiStatusTone = !hasConfig ? "dim" : config.ai_mock ? "amber" : "";
   const aiStatusLabel = !hasConfig
     ? "Operator chat"
     : config.ai_mock
       ? "Grounded local mode"
       : "Live AI connected";
 
-  const resolvedRole = roleLabel || flags.label || "Real Estate Operator";
+  const resolvedRole = roleLabel || flags.label || "Member";
   const resolvedOrg = orgName || session?.org?.name || "";
 
   return (
@@ -236,7 +260,7 @@ export default function Chat({
             className={mode === "coo" ? "on" : ""}
             onClick={() => setMode("coo")}
           >
-            Your COO
+            DealFlow
           </button>
           <button
             type="button"
@@ -245,15 +269,17 @@ export default function Chat({
             className={mode === "coach" ? "on" : ""}
             onClick={() => setMode("coach")}
           >
-            Coach
+            Academy
           </button>
         </div>
 
         <div className="ws-chat-bar-right">
-          <span className={`status-chip ${aiStatusTone}`}>
-            <span className="status-dot" aria-hidden="true" />
-            {aiStatusLabel}
-          </span>
+          {!isWorkspace && (
+            <span className={`status-chip ${aiStatusTone}`}>
+              <span className="status-dot" aria-hidden="true" />
+              {aiStatusLabel}
+            </span>
+          )}
           {hasConversation && (
             <button
               type="button"
@@ -275,12 +301,31 @@ export default function Chat({
 
       {mode === "coach" && (
         <div className="ws-coach-banner">
-          Best practices for <strong>{resolvedRole}</strong> plus your uploaded SOPs. Coach teaches and never writes to pipeline records.
+          Best practices for <strong>{resolvedRole}</strong> plus your uploaded SOPs. Academy teaches and never writes to company records.
         </div>
       )}
 
       <div className={isWorkspace ? "ws-stream" : "chat-msgs"}>
         {isWorkspace && !hasConversation ? (
+          hideWelcome ? (
+            <div className="ws-thread ws-thread-quiet">
+              {mode === "coo" && starters && starters.length > 0 && (
+                <div className="intel-starters">
+                  {starters.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="ghost small"
+                      disabled={busy}
+                      onClick={() => void sendPrompt(s.prompt, "coo")}
+                    >
+                      {s.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="ws-welcome">
             <div className="ws-welcome-badge">
               <span className="ws-agent-mark" aria-hidden="true">
@@ -335,6 +380,7 @@ export default function Chat({
               </div>
             )}
           </div>
+          )
         ) : (
           <div className={isWorkspace ? "ws-thread" : "ws-thread-compact"}>
             {msgs.map((m, i) => (
@@ -344,14 +390,14 @@ export default function Chat({
               >
                 <div className="ws-turn-head">
                   <span className={`ws-turn-avatar ${m.role}`}>
-                    {m.role === "user" ? "You" : mode === "coo" ? "COO" : "Coach"}
+                    {m.role === "user" ? "You" : mode === "coo" ? "DF" : "Ac"}
                   </span>
                   <span className="ws-turn-meta">
                     {m.role === "user"
                       ? "Operator"
                       : mode === "coo"
-                        ? "DealFlow COO"
-                        : "Operating Coach"}
+                        ? "DealFlow"
+                        : "Academy"}
                   </span>
                 </div>
 
@@ -440,10 +486,10 @@ export default function Chat({
               <div className="ws-turn assistant">
                 <div className="ws-turn-head">
                   <span className="ws-turn-avatar assistant">
-                    {mode === "coo" ? "COO" : "Coach"}
+                    {mode === "coo" ? "DF" : "Ac"}
                   </span>
                   <span className="ws-turn-meta">
-                    {mode === "coo" ? "DealFlow COO" : "Operating Coach"}
+                    {mode === "coo" ? "DealFlow" : "Academy"}
                   </span>
                 </div>
                 <div className="ws-thinking" role="status" aria-live="polite">
@@ -454,8 +500,8 @@ export default function Chat({
                   </span>
                   <span>
                     {mode === "coo"
-                      ? "Reviewing live pipeline data…"
-                      : "Consulting playbooks and SOPs…"}
+                      ? "Reviewing company records…"
+                      : "Consulting Academy playbooks…"}
                   </span>
                 </div>
               </div>
@@ -470,12 +516,8 @@ export default function Chat({
           <textarea
             rows={isWorkspace ? 2 : 1}
             value={input}
-            aria-label={mode === "coo" ? "Message your COO" : "Message your Coach"}
-            placeholder={
-              mode === "coo"
-                ? "Ask about stalled deals, propose next steps, or draft a decision brief…"
-                : "Ask how top operators handle offer math, follow-up, or due diligence…"
-            }
+            aria-label="Ask DealFlow anything"
+            placeholder="Ask DealFlow anything…"
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -485,33 +527,58 @@ export default function Chat({
             }}
           />
           <div className="ws-composer-foot">
-            <span className="ws-composer-hint">
-              {mode === "coo"
-                ? "Enter to send · Shift+Enter for newline · Writes require confirmation"
-                : "Enter to send · Read-only advisory mode"}
-            </span>
+            {!isWorkspace && (
+              <span className="ws-composer-hint">
+                {mode === "coo"
+                  ? "Enter to send · Shift+Enter for newline · Writes require confirmation"
+                  : "Enter to send · Read-only advisory mode"}
+              </span>
+            )}
             <button
               type="button"
-              className="primary small ws-send-btn"
+              className={isWorkspace ? "icon-btn" : "ghost small"}
+              onClick={startVoice}
+              aria-label="Start voice input"
+            >
+              {isWorkspace ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                  <path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z" />
+                  <path d="M19 11a7 7 0 0 1-14 0M12 18v3" />
+                </svg>
+              ) : "Voice"}
+            </button>
+            <button
+              type="button"
+              className={isWorkspace ? "send-orb" : "primary small ws-send-btn"}
               onClick={send}
               disabled={busy || !input.trim()}
+              aria-label="Send"
             >
-              <span>Send</span>
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
-              >
-                <path d="M5 12h14M12 5l7 7-7 7" />
-              </svg>
+              {isWorkspace ? (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
+                  <path d="M12 19V5M6 11l6-6 6 6" />
+                </svg>
+              ) : (
+                <>
+                  <span>Send</span>
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </>
+              )}
             </button>
           </div>
+          {voiceNote && <p className="ws-voice-note">{voiceNote}</p>}
         </div>
       </div>
     </div>

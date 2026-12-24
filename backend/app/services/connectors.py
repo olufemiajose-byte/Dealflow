@@ -5,30 +5,64 @@ from ..config import get_settings
 from ..db import q, q1, jsonb
 
 CATALOG = [
-    {"provider": "dealflow_pipeline", "display_name": "DealFlow pipeline & CRM", "category": "Core data",
+    {"provider": "dealflow_pipeline", "display_name": "Company records", "category": "Core data",
      "capabilities": ["read", "write", "monitor", "verify"]},
     {"provider": "knowledge", "display_name": "Company knowledge & SOPs", "category": "Knowledge",
      "capabilities": ["read", "write"]},
     {"provider": "anthropic", "display_name": "Reasoning model", "category": "Intelligence",
      "capabilities": ["execute"]},
-    {"provider": "datatree", "display_name": "Property & comps (DataTree)", "category": "Property data",
-     "capabilities": ["read"]},
-    {"provider": "twilio", "display_name": "SMS & voice (Twilio)", "category": "Communications",
-     "capabilities": ["write", "execute"]},
-    {"provider": "stripe", "display_name": "Billing (Stripe)", "category": "Finance",
+    {"provider": "gohighlevel", "display_name": "GoHighLevel", "category": "CRM",
+     "capabilities": ["read", "write", "monitor"]},
+    {"provider": "hubspot", "display_name": "HubSpot", "category": "CRM",
+     "capabilities": ["read", "write", "monitor"]},
+    {"provider": "salesforce", "display_name": "Salesforce", "category": "CRM",
+     "capabilities": ["read", "write", "monitor"]},
+    {"provider": "pipedrive", "display_name": "Pipedrive", "category": "CRM",
+     "capabilities": ["read", "write"]},
+    {"provider": "close", "display_name": "Close", "category": "CRM",
      "capabilities": ["read", "write"]},
     {"provider": "gmail", "display_name": "Gmail", "category": "Email",
      "capabilities": ["read", "write"]},
-    {"provider": "hubspot", "display_name": "HubSpot", "category": "CRM",
-     "capabilities": ["read", "write", "monitor"]},
+    {"provider": "outlook", "display_name": "Outlook", "category": "Email",
+     "capabilities": ["read", "write"]},
+    {"provider": "slack", "display_name": "Slack", "category": "Communications",
+     "capabilities": ["read", "write"]},
+    {"provider": "whatsapp_business", "display_name": "WhatsApp Business", "category": "Communications",
+     "capabilities": ["read", "write"]},
+    {"provider": "teams", "display_name": "Microsoft Teams", "category": "Communications",
+     "capabilities": ["read", "write"]},
+    {"provider": "twilio", "display_name": "Twilio", "category": "Voice",
+     "capabilities": ["write", "execute"]},
     {"provider": "quickbooks", "display_name": "QuickBooks", "category": "Finance",
+     "capabilities": ["read"]},
+    {"provider": "xero", "display_name": "Xero", "category": "Finance",
+     "capabilities": ["read"]},
+    {"provider": "stripe", "display_name": "Stripe", "category": "Finance",
+     "capabilities": ["read", "write"]},
+    {"provider": "whop", "display_name": "Whop", "category": "Finance",
      "capabilities": ["read"]},
     {"provider": "meta_ads", "display_name": "Meta Ads", "category": "Advertising",
      "capabilities": ["read", "monitor"]},
+    {"provider": "google_ads", "display_name": "Google Ads", "category": "Advertising",
+     "capabilities": ["read", "monitor"]},
     {"provider": "ga4", "display_name": "Google Analytics 4", "category": "Analytics",
+     "capabilities": ["read"]},
+    {"provider": "shopify", "display_name": "Shopify", "category": "Commerce",
+     "capabilities": ["read"]},
+    {"provider": "servicetitan", "display_name": "ServiceTitan", "category": "Trades",
+     "capabilities": ["read"]},
+    {"provider": "jobber", "display_name": "Jobber", "category": "Trades",
+     "capabilities": ["read"]},
+    {"provider": "calendly", "display_name": "Calendly", "category": "Scheduling",
      "capabilities": ["read"]},
     {"provider": "google_calendar", "display_name": "Google Calendar", "category": "Scheduling",
      "capabilities": ["read", "write"]},
+    {"provider": "notion", "display_name": "Notion", "category": "Knowledge",
+     "capabilities": ["read"]},
+    {"provider": "google_drive", "display_name": "Google Drive", "category": "Knowledge",
+     "capabilities": ["read"]},
+    {"provider": "datatree", "display_name": "Land investing skill pack (DataTree)", "category": "Industry skill pack",
+     "capabilities": ["read"]},
 ]
 
 
@@ -36,7 +70,7 @@ def _runtime_status(provider: str) -> dict:
     s = get_settings()
     if provider == "dealflow_pipeline":
         return {"status": "connected", "data_mode": "live", "health": "healthy",
-                "detail": "Live deals, contacts, tasks, and confirmed writes."}
+                "detail": "Live company records, contacts, tasks, and confirmed writes."}
     if provider == "knowledge":
         return {"status": "connected", "data_mode": "live", "health": "healthy",
                 "detail": "Role playbooks and organization SOPs."}
@@ -117,6 +151,6 @@ def list_connections(org_id: str) -> list[dict]:
 def workspace_data_mode(org_id: str) -> str:
     demo = q1(
         "select email from users where org_id = %s and email like %s limit 1",
-        (org_id, "demo-%@dealflow.app"),
+        (org_id, "demo%@dealflow.app"),
     )
     return "sample" if demo else "live"
