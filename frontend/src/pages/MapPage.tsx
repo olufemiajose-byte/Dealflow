@@ -11,10 +11,10 @@ import { api } from "../api";
 import { useSession } from "../store";
 
 const STAGE_COLORS: Record<string, string> = {
-  opportunity: "#5ca6e5", qualification: "#5ca6e5", analysis: "#f5b04c",
-  offer: "#f5b04c", negotiation: "#f5b04c", contract: "#34d399",
-  due_diligence: "#34d399", closing: "#10b981", disposition: "#a78bfa",
-  closed_won: "#10b981",
+  opportunity: "#8e8e93", qualification: "#8e8e93", analysis: "#8e8e93",
+  offer: "#8e8e93", negotiation: "#8e8e93", contract: "#d1d1d6",
+  due_diligence: "#d1d1d6", closing: "#fafafa", disposition: "#8e8e93",
+  closed_won: "#fafafa",
 };
 
 function rasterStyle(name: string, tiles: string[], attribution: string): any {
@@ -181,7 +181,7 @@ export default function MapPage() {
     filtered.forEach((r) => {
       if (r.lat == null || r.lng == null) return;
       const el = document.createElement("div");
-      const color = r.deal_stage ? STAGE_COLORS[r.deal_stage] || "#8fa398" : "#aab7c0";
+      const color = r.deal_stage ? STAGE_COLORS[r.deal_stage] || "#8e8e93" : "#8e8e93";
       el.style.cssText = `width:15px;height:15px;border-radius:99px;border:2.5px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:pointer;background:${color}`;
       el.onclick = () => select(r);
       markersRef.current.push(new maplibregl.Marker({ element: el }).setLngLat([r.lng, r.lat]).addTo(map));

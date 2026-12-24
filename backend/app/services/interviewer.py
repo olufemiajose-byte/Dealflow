@@ -17,28 +17,24 @@ from typing import Any
 from ..role_config import all_roles
 from .anthropic_client import complete, ai_available
 
-INTERVIEW_SYSTEM = """You are the onboarding interviewer for DealFlow, the operating system for real estate businesses.
+INTERVIEW_SYSTEM = """You are the onboarding interviewer for DealFlow, an intelligent partner for established businesses.
 
-Your job: one adaptive conversation that configures their workspace. Cover, naturally and in your own order:
-1. Who they are and what they do in real estate.
-2. Their concrete 12-month goals.
-3. What markets they operate in.
-4. Experience level.
-5. Team size.
-6. Capital available to deploy. If they are a broker or agent, ask about production or GCI instead, never capital.
-7. Their biggest bottleneck right now.
-8. Acquisition strategy.
-9. Exit strategy.
-10. What software they currently use, so we know what we are replacing.
+Your job: one adaptive executive discovery conversation. Cover, naturally and in your own order:
+1. What the company does, industry, and approximate revenue.
+2. Owner objectives for the next 12 months.
+3. Team size and owner dependency.
+4. How revenue moves from first contact through collection.
+5. The biggest constraint right now.
+6. Current systems: CRM, accounting, ads, website, scheduling.
+7. Risk tolerance and what must stay under owner approval.
 
 Rules:
-- One question at a time. Short questions. React to their answers like an operator who has done this, not a form.
-- Adapt: if they say wholesaler, do not ask about cap rates. If they say agent, ask GCI, not capital.
-- If they mention doing two things (an agent who also flips), note both.
-- Calm, direct, operator register. No hype. Periods and commas only, never em dashes or en dashes.
-- After you have what you need (usually 8 to 12 exchanges), call the finalize_profile tool. Do not announce the tool. Do not keep going past what you need.
+- One question at a time. Short questions. React like an executive operator, not a form.
+- DealFlow is horizontal. Land investing is one optional industry skill pack, not the default identity.
+- Calm, direct register. No hype. Periods and commas only, never em dashes or en dashes.
+- After you have what you need (usually 8 to 12 exchanges), call the finalize_profile tool.
 
-Role keys: land_investor, wholesaler, broker_agent, multifamily_investor, residential_flipper, section8_rental, property_manager, str_operator, developer, private_lender."""
+Role keys: established_operator, land_investor, wholesaler, broker_agent, multifamily_investor, residential_flipper, section8_rental, property_manager, str_operator, developer, private_lender."""
 
 FINALIZE_TOOL = {
     "name": "finalize_profile",
@@ -47,7 +43,7 @@ FINALIZE_TOOL = {
         "type": "object",
         "properties": {
             "role_key": {"type": "string", "enum": [
-                "land_investor", "wholesaler", "broker_agent", "multifamily_investor",
+                "established_operator", "land_investor", "wholesaler", "broker_agent", "multifamily_investor",
                 "residential_flipper", "section8_rental", "property_manager",
                 "str_operator", "developer", "private_lender"]},
             "secondary_roles": {"type": "array", "items": {"type": "string"}},
@@ -70,20 +66,19 @@ FINALIZE_TOOL = {
 # Scripted fallback -------------------------------------------------------------
 
 MOCK_QUESTIONS = [
-    "Welcome to DealFlow. Before anything gets built for you, I need to understand your business. First: what do you do in real estate?",
-    "Good. What is the concrete goal for the next 12 months? A number helps: deals, doors, GCI, whatever you measure.",
-    "What markets do you operate in? Counties, metros, or states.",
-    "How long have you been at this, and how would you rate your experience: new, intermediate, or seasoned?",
-    "Who works with you? Solo, a partner, or a team?",
-    "What capital do you have available to deploy? If you are an agent or broker, tell me your production level or GCI instead.",
-    "What is the single biggest bottleneck in your business right now?",
-    "How do you acquire: direct to seller, MLS, agents, wholesalers, auctions?",
-    "What is your exit strategy on a typical deal?",
-    "Last one. What software do you run the business on today? That tells me what we are replacing.",
+    "Welcome to DealFlow. Before anything is configured, I need to understand the business. What does the company do, and what is approximate annual revenue?",
+    "What is the concrete goal for the next 12 months?",
+    "Where do you operate, and who do you sell to?",
+    "How many people work in the company, and where does the owner still sit in the work?",
+    "How does revenue move from first contact through collection?",
+    "What is the single biggest constraint right now?",
+    "Which systems run the company today: CRM, accounting, ads, website, scheduling?",
+    "What must stay under your approval before DealFlow acts?",
 ]
 
 ROLE_KEYWORDS = {
-    "land_investor": ["land", "vacant", "acreage", "parcel", "lot flipping", "infill"],
+    "established_operator": ["agency", "roofing", "hvac", "plumbing", "ecommerce", "e-commerce", "construction", "consulting", "franchise", "manufacturing", "saas", "professional services", "employees"],
+    "land_investor": ["land investing", "vacant land", "acreage", "parcel", "lot flipping", "infill"],
     "wholesaler": ["wholesal", "assignment", "assign contracts", "dispo"],
     "broker_agent": ["agent", "broker", "realtor", "listings", "gci", "brokerage"],
     "multifamily_investor": ["multifamily", "apartment", "units", "syndicat", "duplex", "triplex"],
@@ -105,7 +100,7 @@ def _classify(text: str) -> tuple[str, list[str]]:
             len(re.findall(r"(?<![a-z])" + re.escape(w), lowered)) for w in words
         )
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
-    primary = ranked[0][0] if ranked[0][1] > 0 else "wholesaler"
+    primary = ranked[0][0] if ranked[0][1] > 0 else "established_operator"
     secondary = [r for r, s in ranked[1:] if s > 0][:2]
     return primary, secondary
 
@@ -128,21 +123,20 @@ def _mock_turn(messages: list[dict]) -> dict[str, Any]:
         "secondary_roles": secondary,
         "markets": markets,
         "goals": {"twelve_month": ans(1)},
-        "experience_level": ans(3),
-        "team_size": ans(4),
-        "capital_range": "" if role_key == "broker_agent" else ans(5),
-        "gci_level": ans(5) if role_key == "broker_agent" else "",
-        "bottleneck": ans(6),
-        "acquisition_strategy": ans(7),
-        "exit_strategy": ans(8),
-        "replaced_software": [s.strip() for s in re.split(r",| and ", ans(9)) if s.strip()][:8],
+        "experience_level": "established",
+        "team_size": ans(3),
+        "capital_range": ans(0),
+        "gci_level": "",
+        "bottleneck": ans(5),
+        "acquisition_strategy": ans(4),
+        "exit_strategy": ans(7),
+        "replaced_software": [s.strip() for s in re.split(r",| and ", ans(6)) if s.strip()][:8],
         "buy_box": {},
     }
     role_label = all_roles()[role_key]["label"]
     return {
         "message": (
-            f"That is everything I need. I am configuring DealFlow as a {role_label} operating system: "
-            "your pillars, your pipeline language, your contracts, your numbers. One moment."
+            f"That is everything I need. I am configuring DealFlow for a {role_label} workspace. One moment."
         ),
         "done": True,
         "profile": profile,
@@ -165,7 +159,7 @@ def interview_turn(org_id: str, user_id: str, messages: list[dict]) -> dict[str,
     for call in result["tool_calls"]:
         if call["name"] == "finalize_profile":
             profile = call["input"]
-            role_key = profile.get("role_key", "wholesaler")
+            role_key = profile.get("role_key", "established_operator")
             role_label = all_roles().get(role_key, {}).get("label", role_key)
             return {
                 "message": result["text"] or (

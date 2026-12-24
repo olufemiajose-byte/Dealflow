@@ -24,7 +24,7 @@ def all_roles() -> dict[str, Any]:
 
 def get_role(role_key: str) -> dict[str, Any]:
     roles = all_roles()
-    return roles.get(role_key) or roles["land_investor"]
+    return roles.get(role_key) or roles["established_operator"]
 
 
 def resolve_module_flags(role_key: str, secondary_roles: list[str] | None = None) -> dict[str, Any]:

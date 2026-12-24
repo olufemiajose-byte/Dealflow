@@ -65,7 +65,7 @@ export default function Onboarding() {
       <div className="onboard-chat">
         <div style={{ textAlign: "center", marginBottom: 22 }}>
           <div style={{ fontWeight: 800, fontSize: 20 }}>
-            Deal<span style={{ color: "var(--emerald-strong)" }}>Flow</span>
+            DealFlow
           </div>
           <div style={{ color: "var(--text-dim)", fontSize: 13, marginTop: 4 }}>
             {user?.full_name?.split(" ")[0]}, before you see a single screen, your AI needs to understand your business.

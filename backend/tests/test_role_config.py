@@ -8,7 +8,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from app.role_config import all_roles, resolve_module_flags, stage_checklist
 
 REQUIRED_ROLES = [
-    "land_investor", "wholesaler", "broker_agent", "multifamily_investor",
+    "established_operator", "land_investor", "wholesaler", "broker_agent", "multifamily_investor",
     "residential_flipper", "section8_rental", "property_manager",
     "str_operator", "developer", "private_lender",
 ]
@@ -27,7 +27,7 @@ def test_all_ten_roles_exist_with_five_pillars():
 def test_deep_and_light_tiers():
     roles = all_roles()
     deep = {k for k, r in roles.items() if r["tier"] == "deep"}
-    assert deep == {"land_investor", "wholesaler", "broker_agent", "multifamily_investor"}
+    assert deep == {"established_operator", "land_investor", "wholesaler", "broker_agent", "multifamily_investor"}
 
 
 def test_reflag_changes_rendering_only():

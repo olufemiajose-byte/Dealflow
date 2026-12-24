@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "pillar_order": [
     "select_markets",
     "marketing",
@@ -22,8 +22,121 @@
     "filtered_out"
   ],
   "roles": {
+    "established_operator": {
+      "label": "Established business",
+      "tier": "deep",
+      "vocabulary": {
+        "deal": "opportunity",
+        "opportunity": "opportunity",
+        "close": "collection"
+      },
+      "pillars": {
+        "select_markets": {
+          "label": "Intelligence",
+          "description": "Company memory, investigations, and constraint detection.",
+          "modules": [
+            "company_memory",
+            "investigations"
+          ]
+        },
+        "marketing": {
+          "label": "Acquisition",
+          "description": "Demand, funnel, ads, and website investigation.",
+          "modules": [
+            "marketing_kpis",
+            "lead_intake"
+          ]
+        },
+        "acquire": {
+          "label": "Sales",
+          "description": "Qualified opportunities, proposals, and collections.",
+          "modules": [
+            "seller_pipeline",
+            "contracts"
+          ]
+        },
+        "sell": {
+          "label": "Retention",
+          "description": "Existing customers, expansion, and recovered revenue.",
+          "modules": [
+            "client_base",
+            "reengagement"
+          ]
+        },
+        "manage": {
+          "label": "Operations",
+          "description": "Capacity, owner dependency, cash, and execution.",
+          "modules": [
+            "deal_pnl",
+            "cycle_times",
+            "client_base"
+          ]
+        }
+      },
+      "pipeline_stages": [
+        "opportunity",
+        "qualification",
+        "analysis",
+        "offer",
+        "negotiation",
+        "contract",
+        "closed_won"
+      ],
+      "stage_labels": {
+        "opportunity": "New opportunity",
+        "qualification": "Qualified",
+        "analysis": "Discovery",
+        "offer": "Proposal",
+        "negotiation": "Negotiation",
+        "contract": "Committed",
+        "due_diligence": "Implementation",
+        "closing": "Collection",
+        "disposition": "Delivery",
+        "closed_won": "Collected",
+        "closed_lost": "Lost",
+        "filtered_out": "Filtered out"
+      },
+      "dashboard_widgets": [
+        "briefing",
+        "pipeline_by_stage",
+        "pipeline_value",
+        "tasks_due",
+        "defects"
+      ],
+      "kpis": [
+        "new_opportunities",
+        "proposals_sent",
+        "collections",
+        "gross_margin"
+      ],
+      "doc_templates": [
+        "generic_purchase_agreement"
+      ],
+      "calculators": [],
+      "watch_rules": [
+        {
+          "key": "stalled_deals",
+          "params": {
+            "days": 7
+          },
+          "message": "opportunities have gone quiet for seven days"
+        }
+      ],
+      "stage_checklists": {
+        "contract": [
+          "Confirm scope and owner",
+          "Calendar the next review",
+          "Record the collection date"
+        ],
+        "closing": [
+          "Reconcile invoice to collected cash",
+          "Log the outcome"
+        ]
+      },
+      "capital_tracking": false
+    },
     "land_investor": {
-      "label": "Land Investor",
+      "label": "Land investing",
       "tier": "deep",
       "vocabulary": {
         "deal": "deal",

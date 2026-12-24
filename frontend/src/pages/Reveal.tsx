@@ -31,7 +31,7 @@ export default function Reveal() {
           <div className="pill" style={{ marginBottom: 14 }}>{data.role_label}{data.tier === "light" ? " · Expanding" : ""}</div>
           <h1 style={{ fontSize: 34 }}>{data.headline}</h1>
           <p className="page-sub" style={{ marginTop: 10 }}>
-            Five pillars, one pipeline, one AI. Configured for how you actually operate.
+            Intelligence, execution, Academy, and network. Configured for how this company actually operates.
             {data.goal ? ` The goal on file: ${data.goal}.` : ""}
           </p>
         </div>
