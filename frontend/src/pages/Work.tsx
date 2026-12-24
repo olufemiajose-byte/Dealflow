@@ -101,6 +101,9 @@ export default function Work() {
 
   if (!data) return <div className="empty">Loading work.</div>;
 
+  const settings = data.proactivity?.settings || {};
+  const consent = settings.consent || {};
+
   return (
     <div>
       <div className="page-head">
@@ -112,96 +115,118 @@ export default function Work() {
       </div>
 
       <section className="platform-block proactivity-block">
-        <h2>Proactivity</h2>
-        <p className="page-sub">Monitor, investigate, test alternatives, quantify, prepare, approve, verify, measure, learn. Heartbeat stays quiet unless a material threshold is crossed.</p>
-        <div className="proactive-loop">
-          {(data.proactivity?.loop || []).map((step: string) => <span key={step}>{step}</span>)}
+        <div className="proactivity-head">
+          <div>
+            <h2>Proactivity</h2>
+            <p className="page-sub">Heartbeat stays quiet unless a material threshold is crossed.</p>
+            <p className="proactive-loop-line">{(data.proactivity?.loop || []).join(" · ")}</p>
+          </div>
         </div>
 
         <h3>Scheduled Heartbeat & Routines</h3>
-        {(data.routines || []).map((r: any) => (
-          <div key={r.routine_key} className="platform-row">
-            <div>
-              <strong>{r.title}</strong>
-              <p className="page-sub">{r.schedule} · {r.timezone}</p>
-              <p className="page-sub">Last run: {r.last_run_at ? new Date(r.last_run_at).toLocaleString() : "never"}</p>
-              <p>{r.last_result?.outcome || (r.last_result?.finding ? "Surfaced 1 finding" : "No scan yet")}</p>
+        <div className="proactivity-list">
+          {(data.routines || []).map((r: any) => (
+            <div key={r.routine_key} className="proactivity-item">
+              <div>
+                <strong>{r.title}</strong>
+                <p className="page-sub">
+                  {r.schedule}
+                  {" · "}
+                  {r.last_run_at ? new Date(r.last_run_at).toLocaleString() : "Not run yet"}
+                  {" · "}
+                  {r.last_result?.outcome || (r.last_result?.finding ? "Surfaced 1 finding" : "No scan yet")}
+                </p>
+              </div>
+              <div className="platform-actions">
+                <label className="toggle-row">
+                  <input type="checkbox" checked={Boolean(r.enabled)} onChange={(e) => patchRoutine(r.routine_key, { enabled: e.target.checked })} />
+                  {r.enabled ? "On" : "Off"}
+                </label>
+                <button className="primary small" onClick={() => runRoutine(r.routine_key)}>Run now</button>
+              </div>
             </div>
-            <div className="platform-actions">
-              <label className="toggle-row">
-                <input type="checkbox" checked={Boolean(r.enabled)} onChange={(e) => patchRoutine(r.routine_key, { enabled: e.target.checked })} />
-                {r.enabled ? "Enabled" : "Disabled"}
-              </label>
-              <button className="primary small" onClick={() => runRoutine(r.routine_key)}>Run now</button>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
 
-        <h3>Real Event Triggers</h3>
-        <p className="page-sub">Collections drop &gt; 15% while ad spend stays flat. Qualified applications drop &gt; 20% after site/funnel release. High-value pipeline opportunities stalled &gt; 48h. Connected system sync failure or token expiry.</p>
-        {(data.proactivity?.triggers || []).map((t: any) => (
-          <div key={t.trigger_key} className="platform-row">
-            <div>
-              <strong>{t.title}</strong>
-              <p className="page-sub">{t.last_result?.detail || "Not evaluated yet."}</p>
+        <div className="proactivity-head">
+          <h3>Real Event Triggers</h3>
+          <button className="primary small" onClick={evaluateTriggers}>Evaluate triggers now</button>
+        </div>
+        <div className="proactivity-list">
+          {(data.proactivity?.triggers || []).map((t: any) => (
+            <div key={t.trigger_key} className="proactivity-item">
+              <div>
+                <strong>{t.title}</strong>
+                <p className="page-sub">{t.last_result?.detail || "Not evaluated yet."}</p>
+              </div>
+              <label className="toggle-row">
+                <input type="checkbox" checked={Boolean(t.enabled)} onChange={(e) => patchTrigger(t.trigger_key, e.target.checked)} />
+                {t.enabled ? "On" : "Off"}
+              </label>
             </div>
-            <label className="toggle-row">
-              <input type="checkbox" checked={Boolean(t.enabled)} onChange={(e) => patchTrigger(t.trigger_key, e.target.checked)} />
-              {t.enabled ? "Enabled" : "Disabled"}
-            </label>
-          </div>
-        ))}
-        <button className="primary small" onClick={evaluateTriggers}>Evaluate triggers now</button>
+          ))}
+        </div>
 
         <h3>Escalation Routing, Consent & Quiet Hours</h3>
-        <div className="connect-import">
-          <label>SMS / Slack materiality
+        <div className="proactivity-settings">
+          <label>SMS / Slack
             <input
               type="number"
-              value={data.proactivity?.settings?.materiality_sms ?? 10000}
+              value={settings.materiality_sms ?? 10000}
               onChange={(e) => patchSettings({ materiality_sms: Number(e.target.value) })}
             />
           </label>
-          <label>Voice materiality
+          <label>Voice call
             <input
               type="number"
-              value={data.proactivity?.settings?.materiality_voice ?? 25000}
+              value={settings.materiality_voice ?? 25000}
               onChange={(e) => patchSettings({ materiality_voice: Number(e.target.value) })}
             />
           </label>
-          <label className="toggle-row">
+          <label className="quiet-hours-field">
             Quiet hours
-            <input type="number" min={0} max={23} value={data.proactivity?.settings?.quiet_hours_start ?? 20} onChange={(e) => patchSettings({ quiet_hours_start: Number(e.target.value) })} />
-            to
-            <input type="number" min={0} max={23} value={data.proactivity?.settings?.quiet_hours_end ?? 7} onChange={(e) => patchSettings({ quiet_hours_end: Number(e.target.value) })} />
+            <span>
+              <input type="number" min={0} max={23} value={settings.quiet_hours_start ?? 20} onChange={(e) => patchSettings({ quiet_hours_start: Number(e.target.value) })} />
+              <span>to</span>
+              <input type="number" min={0} max={23} value={settings.quiet_hours_end ?? 7} onChange={(e) => patchSettings({ quiet_hours_end: Number(e.target.value) })} />
+            </span>
           </label>
-          {["in_app", "email", "sms", "voice"].map((channel) => (
-            <label key={channel} className="toggle-row">
+        </div>
+        <div className="consent-row">
+          {[
+            ["in_app", "In-app"],
+            ["email", "Email"],
+            ["sms", "SMS / WhatsApp"],
+            ["voice", "Proactive Voice Call"],
+          ].map(([channel, label]) => (
+            <label key={channel} className="consent-chip">
               <input
                 type="checkbox"
-                checked={Boolean(data.proactivity?.settings?.consent?.[channel])}
-                onChange={(e) => patchSettings({ consent: { ...(data.proactivity?.settings?.consent || {}), [channel]: e.target.checked } })}
+                checked={Boolean(consent[channel])}
+                onChange={(e) => patchSettings({ consent: { ...consent, [channel]: e.target.checked } })}
               />
-              {channel === "sms" ? "SMS / WhatsApp" : channel === "voice" ? "Proactive Voice Call" : channel === "in_app" ? "In-app" : "Email"}
-              <span className="page-sub"> · {data.proactivity?.channel_status?.[channel === "voice" ? "voice" : channel === "sms" ? "sms" : channel]?.status || "available"}</span>
+              <span>{label}</span>
+              <em>{data.proactivity?.channel_status?.[channel]?.status || "available"}</em>
             </label>
           ))}
         </div>
 
-        <h3>Proactive Voice & Outbound Escalation Brief</h3>
-        <button className="small" onClick={previewBrief}>Preview proactive call / escalate</button>
+        <div className="proactivity-head">
+          <h3>Proactive Voice & Outbound Escalation Brief</h3>
+          <button className="small" onClick={previewBrief}>Preview proactive call / escalate</button>
+        </div>
         {(brief || (data.proactivity?.escalations || [])[0]) && (() => {
           const esc = brief || data.proactivity.escalations[0];
           const b = esc.brief || {};
           return (
-            <div className="platform-detail proactive-brief">
-              <p><strong>Opening.</strong> {b.opening}</p>
-              <p><strong>Discovered.</strong> {b.discovered || esc.finding}</p>
-              <p><strong>Why it matters.</strong> {b.why_it_matters}</p>
-              <p><strong>Preliminary work.</strong> {b.preliminary_work}</p>
-              <p><strong>Verified data.</strong> {(b.verified_data || []).join(" ")}</p>
-              <p><strong>Labeled estimates.</strong> {(b.labeled_estimates || []).join(" ")}</p>
-              <p><strong>Approval request.</strong> {b.approval_request?.action} · {b.approval_request?.scope}</p>
+            <div className="platform-detail proactive-brief brief-grid">
+              <p><span>Opening</span>{b.opening}</p>
+              <p><span>Discovered</span>{b.discovered || esc.finding}</p>
+              <p><span>Why it matters</span>{b.why_it_matters}</p>
+              <p><span>Preliminary work</span>{b.preliminary_work}</p>
+              <p><span>Verified data</span>{(b.verified_data || []).join(" ")}</p>
+              <p><span>Labeled estimates</span>{(b.labeled_estimates || []).join(" ")}</p>
+              <p><span>Approval request</span>{b.approval_request?.action} · {b.approval_request?.scope}</p>
               <p className="page-sub">{b.approval_request?.consequences} {b.approval_request?.risks}</p>
               <p className="page-sub">{esc.routing?.note}</p>
               {esc.id && esc.status === "open" && (

@@ -72,7 +72,7 @@ const FAQS = [
 
 function WorkspacePreview({ demoId }: { demoId: string }) {
   const demo = useMemo(() => DEMOS.find((d) => d.id === demoId) || DEMOS[0], [demoId]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState("");
 

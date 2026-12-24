@@ -135,29 +135,33 @@ export function AgentWorkspaceView({
               </button>
               {evidenceOpen && (
                 <div className="intel-evidence">
-                  {(finding.hypotheses || []).map((h: any) => (
-                    <p key={h.id || h.statement}>
-                      <span className="pill dim">{h.status}</span> {h.statement}
-                    </p>
-                  ))}
+                  <div className="evidence-list">
+                    {(finding.hypotheses || []).map((h: any) => (
+                      <p key={h.id || h.statement}>
+                        <span className="pill dim">{h.status}</span> {h.statement}
+                      </p>
+                    ))}
+                  </div>
                   {(finding.impact_low != null || finding.impact_high != null) && (
                     <p className="intel-impact">
                       Estimated impact ${Number(finding.impact_low || 0).toLocaleString()}–
                       ${Number(finding.impact_high || 0).toLocaleString()}. Sample or recorded exposure, not collected cash.
                     </p>
                   )}
-                  {(executions || []).slice(0, 3).map((ex, i) => (
-                    <p key={ex.id || i}>{ex.status}: {ex.verification_notes || "Verification pending."}</p>
-                  ))}
+                  {(executions || []).length > 0 && (
+                    <p className="page-sub">
+                      Latest execution: {(executions || [])[0].status}. {(executions || [])[0].verification_notes || "Verification pending."}
+                    </p>
+                  )}
                   <button type="button" className="ghost small" onClick={() => setBriefOpen((v) => !v)}>
                     {briefOpen ? "Hide proactive call brief" : "Proactive call brief"}
                   </button>
                   {briefOpen && (
-                    <div className="proactive-brief">
+                    <div className="proactive-brief brief-grid">
                       <p className="preview-label">Escalation log</p>
-                      <p>{(proactivity?.escalations || [])[0]?.brief?.opening || "DealFlow prepared a Prompt-11 brief for this finding."}</p>
-                      <p>{(proactivity?.escalations || [])[0]?.brief?.why_it_matters}</p>
-                      <p>{(proactivity?.escalations || [])[0]?.brief?.approval_request?.scope}</p>
+                      <p><span>Opening</span>{(proactivity?.escalations || [])[0]?.brief?.opening || "DealFlow prepared a Prompt-11 brief for this finding."}</p>
+                      <p><span>Why it matters</span>{(proactivity?.escalations || [])[0]?.brief?.why_it_matters}</p>
+                      <p><span>Approval</span>{(proactivity?.escalations || [])[0]?.brief?.approval_request?.scope}</p>
                     </div>
                   )}
                 </div>
