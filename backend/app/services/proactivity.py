@@ -576,6 +576,11 @@ def pulse(org_id: str) -> dict:
         (org_id,),
     )
     latest = latest_finding(org_id)
+    latest_material = bool(
+        latest
+        and latest.get("binding_constraint") not in {None, "insufficient_operating_data", "monitor_conversion"}
+        and _num(latest.get("impact_high") or latest.get("impact_low")) > 0
+    )
     trigger = None
     labels = {item["trigger_key"]: item["title"] for item in TRIGGERS}
     labels.update({
@@ -604,7 +609,7 @@ def pulse(org_id: str) -> dict:
         "active": True,
         "last_scan": last,
         "next_scan": "3:00 PM",
-        "material_findings": int((open_count or {}).get("n") or (1 if latest else 0)),
+        "material_findings": int((open_count or {}).get("n") or (1 if latest_material else 0)),
         "trigger_source": trigger or "Overnight Diagnostic",
         "impact_low": latest.get("impact_low") if latest else None,
         "impact_high": latest.get("impact_high") if latest else None,

@@ -159,6 +159,9 @@ test("workspace data mode labels stay honest for sample, csv, and live", () => {
   assert.match(workSrc, /CSV snapshot/);
   assert.match(workspace, /CSV snapshot/);
   assert.match(workspace, /No live records connected/);
+  assert.match(workspace, /Threshold crossed/);
+  assert.match(workspace, /Estimated exposure/);
+  assert.match(workspace, /Number\(finding\.impact_high \|\| finding\.impact_low \|\| 0\) > 0/);
   assert.doesNotMatch(connectionsSrc, /Imported snapshot/);
 });
 

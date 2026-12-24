@@ -162,7 +162,9 @@ def run_investigation(
             diagnosis = diagnose_application_drop(evidence)
         else:
             metrics = metric_map(org_id)
-            collections = finance.get("net_collections") or metrics.get("collections")
+            collections = finance.get("net_collections")
+            if collections is None:
+                collections = metrics.get("collections")
             spend = metrics.get("ad_spend")
             conversion = pipeline_live.get("win_rate") if pipeline_live.get("win_rate") is not None else metrics.get("stage_conversion")
             stalled_value = pipeline_live.get("stalled_value") or stalled_value
@@ -201,6 +203,7 @@ def run_investigation(
             finding_bits = [
                 f"Computed net collections {_money(collections)}.",
                 f"Failed payments {_money(finance.get('failed_payments'))}.",
+                f"Open receivables {_money(finance.get('ar_total'))}.",
                 f"Stalled pipeline value {_money(pipeline_live.get('stalled_value'))}.",
             ]
             if email.get("has_gmail_records"):
@@ -209,8 +212,8 @@ def run_investigation(
                 "binding_constraint": "live_metrics_review",
                 "finding": " ".join(finding_bits) + " Competing explanations were scored from source records.",
                 "hypotheses": competing,
-                "impact_low": float(finance.get("failed_payments") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.1,
-                "impact_high": float(finance.get("failed_payments") or 0) + float((finance.get("ar_aging") or {}).get("d90_plus") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.25,
+                "impact_low": float(finance.get("failed_payments") or 0) + float(finance.get("ar_total") or 0) * 0.25 + float(pipeline_live.get("stalled_value") or 0) * 0.1,
+                "impact_high": float(finance.get("failed_payments") or 0) + float(finance.get("ar_total") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.25,
                 "confidence": 0.64,
             }
 
@@ -332,7 +335,9 @@ def run_investigation(
     rec = None
     approval = None
     focus_pool = stalled or idle
-    if diagnosis or sample_finding.get("finding"):
+    sample_funnel = data_mode == "sample" and bool(sample_finding.get("finding"))
+    funnel_constraint = constraint in {"mobile_funnel_dropoff", "application_drop", "mobile_form_release"}
+    if sample_funnel or funnel_constraint:
         intervention = (
             "Reproduce the mobile form validation failure, reconcile analytics with CRM, and prepare a fix. "
             "Do not deploy a live website change without approval. Success is restored mobile qualified applications "
@@ -362,6 +367,40 @@ def run_investigation(
                 jsonb({"title": "Reproduce mobile funnel form failure and prepare the fix", "due_in_days": 2}),
                 "Create an internal task to reproduce the funnel failure and prepare the fix.",
                 "Creates a workspace task. Does not change a live website, send email, or move money.",
+            ),
+        )
+    elif diagnosis and (float(finance.get("ar_total") or 0) > 0 or float(finance.get("failed_payments") or 0) > 0):
+        ar_total = float(finance.get("ar_total") or 0)
+        failed = float(finance.get("failed_payments") or 0)
+        intervention = (
+            f"Review {_money(ar_total)} of open receivables and {_money(failed)} of failed payments, "
+            "then prepare collection follow-up. Success is a dated owner action on each unpaid invoice. "
+            "This is recorded exposure, not collected cash."
+        )
+        rec = q1(
+            """
+            insert into recommendations (
+              org_id, investigation_id, title, intervention, owner_label, success_metric, review_at, requires_approval, status
+            ) values (%s, %s, %s, %s, %s, %s, %s, true, 'prepared') returning *
+            """,
+            (
+                org_id, inv["id"], "Prepare collections follow-up", intervention,
+                "Owner",
+                "Open receivables and failed payments with a dated next action",
+                date.today() + timedelta(days=7),
+            ),
+        )
+        approval = q1(
+            """
+            insert into approvals (
+              org_id, recommendation_id, requested_by, action_type, action_payload, scope, consequences, status
+            ) values (%s, %s, %s, 'create_task', %s, %s, %s, 'pending') returning *
+            """,
+            (
+                org_id, rec["id"], user_id,
+                jsonb({"title": "Follow up on open receivables and failed payments", "due_in_days": 2}),
+                "Create an internal task to follow up on open receivables and failed payments.",
+                "Creates a workspace task. Does not send email, move money, or change a live website.",
             ),
         )
     elif focus_pool:
@@ -474,3 +513,20 @@ def latest_finding(org_id: str) -> dict | None:
         "select * from investigations where org_id = %s order by created_at desc limit 1",
         (org_id,),
     )
+
+
+def current_finding(org_id: str, user_id: str | None = None) -> dict:
+    """Return the latest finding, recomputing when workspace data mode has changed."""
+    latest = latest_finding(org_id)
+    mode = workspace_data_mode(org_id)
+    stale = (
+        not latest
+        or latest.get("data_mode") != mode
+        or (
+            latest.get("binding_constraint") == "insufficient_operating_data"
+            and mode != "none"
+        )
+    )
+    if stale:
+        return run_investigation(org_id, user_id, prompt="binding constraint", trigger="home")
+    return get_investigation(org_id, str(latest["id"])) or dict(latest)

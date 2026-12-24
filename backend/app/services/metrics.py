@@ -15,7 +15,11 @@ def recompute_metrics(org_id: str) -> list[dict]:
     for row in records:
         payload = row.get("payload") or {}
         kind = (row.get("record_type") or "").lower()
-        if kind in {"charge", "payment", "collection", "invoice"}:
+        status = str(payload.get("status") or "").lower()
+        if kind in {"charge", "payment", "collection"} and status in {"", "succeeded", "paid", "complete", "completed"}:
+            if payload.get("paid") is not False and payload.get("refunded") is not True:
+                collections += float(payload.get("amount") or payload.get("collected") or 0)
+        elif kind == "invoice" and status in {"paid", "succeeded"}:
             collections += float(payload.get("amount") or payload.get("collected") or 0)
         if kind in {"ad_spend", "ads", "campaign"}:
             ad_spend += float(payload.get("spend") or payload.get("amount") or 0)

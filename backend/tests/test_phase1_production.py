@@ -123,8 +123,8 @@ def test_workspace_data_mode_is_honest(tenant):
 
     demo_org = tenant["admin"].execute("insert into organizations (name) values ('Demo') returning id").fetchone()[0]
     tenant["admin"].execute(
-        "insert into users (org_id, email, full_name) values (%s, 'demo@dealflow.app', 'Demo')",
-        (demo_org,),
+        "insert into users (org_id, email, full_name) values (%s, %s, 'Demo')",
+        (demo_org, f"demo-phase1-{uuid.uuid4()}@dealflow.app"),
     )
     assert workspace_data_mode(str(demo_org)) == "sample"
     tenant["admin"].execute("delete from organizations where id = %s", (demo_org,))
@@ -368,6 +368,69 @@ def test_investigation_does_not_reprint_sample_story_on_live_workspace(tenant):
     assert result["data_mode"] != "sample"
     assert "$40,000" not in (result.get("finding") or "")
     assert "40000" not in str(result.get("impact_low"))
+    scopes = " ".join(a.get("scope") or "" for a in result.get("approvals") or [])
+    assert "funnel failure" not in scopes.lower()
+
+
+def test_empty_workspace_heartbeat_stays_quiet_and_is_not_material(tenant):
+    from app.services.proactivity import pulse
+    from app.services.routines import run_routine
+
+    ran = run_routine(tenant["org"], tenant["user"], "heartbeat", force=True)
+    assert ran["stayed_quiet"] is True
+    assert ran["outcome"] == "No material change — stayed quiet"
+    snap = pulse(tenant["org"])
+    assert snap["material_findings"] == 0
+
+
+def test_csv_open_invoice_is_receivable_not_collected_cash(tenant):
+    from app.services.csv_import import import_csv
+    from app.services.finance_engine import collections_snapshot
+    from app.services.investigation import run_investigation
+    from app.services.metrics import metric_map, recompute_metrics
+
+    imported = import_csv(
+        tenant["org"],
+        tenant["user"],
+        "snapshot.csv",
+        "provider,object_type,external_id,amount,status\ncsv,invoice,inv-1,1200,open\n",
+    )
+    assert imported["inserted"] == 1
+    row = tenant["admin"].execute(
+        "select provider, record_type, payload from source_records where org_id = %s",
+        (tenant["org"],),
+    ).fetchone()
+    assert row[1] == "invoice"
+    snap = collections_snapshot(tenant["org"])
+    assert snap["net_collections"] == 0
+    assert snap["ar_total"] == 1200
+    recompute_metrics(tenant["org"])
+    assert metric_map(tenant["org"]).get("collections") in (0, 0.0, None)
+    result = run_investigation(tenant["org"], tenant["user"], prompt="constraint")
+    finding = result.get("finding") or ""
+    assert "net collections $1,200" not in finding.lower()
+    assert "$1,200" in finding or "1,200" in finding
+    scopes = " ".join(a.get("scope") or "" for a in result.get("approvals") or [])
+    assert "funnel failure" not in scopes.lower()
+
+
+def test_intelligence_refreshes_stale_finding_after_csv_import(tenant):
+    from app.services.csv_import import import_csv
+    from app.services.investigation import current_finding, run_investigation
+
+    empty = run_investigation(tenant["org"], tenant["user"], prompt="constraint")
+    assert empty["data_mode"] == "none"
+    import_csv(
+        tenant["org"],
+        tenant["user"],
+        "snapshot.csv",
+        "provider,object_type,external_id,amount,status\ncsv,invoice,inv-1,1200,open\n",
+    )
+    refreshed = current_finding(tenant["org"], tenant["user"])
+    assert refreshed["data_mode"] == "csv"
+    finding = refreshed.get("finding") or ""
+    assert "no active operating records" not in finding.lower()
+    assert "1,200" in finding
 
 
 def test_openai_compat_forwards_tools():

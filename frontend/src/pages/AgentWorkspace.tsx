@@ -122,8 +122,10 @@ export function AgentWorkspaceView({
               {dataMode === "none" && <p className="concierge-sample">No live records connected</p>}
               <p className="proactive-why">
                 Surfaced by {pulse?.trigger_source || "Overnight Diagnostic"}
-                {(finding.impact_low != null || finding.impact_high != null) && (
-                  <> · Threshold crossed (${Number(finding.impact_low || 0).toLocaleString()}–${Number(finding.impact_high || 0).toLocaleString()}/mo impact)</>
+                {Number(finding.impact_high || finding.impact_low || 0) > 0 && (
+                  <> · {(pulse?.material_findings || 0) > 0 && /drop|stalled|sync failure|token expiry/i.test(pulse?.trigger_source || "")
+                    ? "Threshold crossed"
+                    : "Estimated exposure"} (${Number(finding.impact_low || 0).toLocaleString()}–${Number(finding.impact_high || 0).toLocaleString()}/mo impact)</>
                 )}
               </p>
               <p>{finding.finding}</p>

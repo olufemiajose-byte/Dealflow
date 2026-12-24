@@ -13,7 +13,7 @@ from ..services.connector_engine import (
 from ..services.connectors import workspace_data_mode
 from ..services.csv_import import import_csv
 from ..services.execution import decide_approval, list_work, verify_execution
-from ..services.investigation import get_investigation, latest_finding, list_investigations, run_investigation
+from ..services.investigation import current_finding, get_investigation, latest_finding, list_investigations, run_investigation
 from ..services.memory import list_facts, refresh_from_operating_data
 from ..services.membership import (
     decide_introduction, ensure_membership, network_snapshot, prepare_csm_agenda,
@@ -149,11 +149,7 @@ class ToolIn(BaseModel):
 def intelligence_home(user: CurrentUser = Depends(get_current_user)):
     refresh_from_operating_data(user.org_id)
     facts = list_facts(user.org_id)
-    finding = latest_finding(user.org_id)
-    if not finding:
-        finding = run_investigation(user.org_id, user.id, prompt="binding constraint", trigger="home")
-    else:
-        finding = get_investigation(user.org_id, str(finding["id"]))
+    finding = current_finding(user.org_id, user.id)
     heartbeat = next((row for row in ensure_routines(user.org_id) if row["routine_key"] == "heartbeat"), None)
     if heartbeat and not heartbeat.get("last_run_at"):
         run_routine(user.org_id, user.id, "heartbeat", force=True)

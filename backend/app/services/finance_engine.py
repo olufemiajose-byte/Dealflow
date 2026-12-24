@@ -11,7 +11,7 @@ from typing import Any
 from ..db import q
 
 FINANCE_PROVIDERS = {
-    "stripe", "quickbooks", "xero", "csv_stripe", "csv_pnl", "csv_quickbooks",
+    "stripe", "quickbooks", "xero", "csv_stripe", "csv_invoice", "csv_pnl", "csv_quickbooks",
 }
 CRM_PROVIDERS = {
     "hubspot", "gohighlevel", "close", "salesforce", "csv_crm",
