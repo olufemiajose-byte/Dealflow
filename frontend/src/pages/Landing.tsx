@@ -1,116 +1,281 @@
-// Public front door. Black editorial membership page with a live-looking
-// preview of the chat-first Intelligence workspace.
-import { useMemo, useState } from "react";
+// Long-form public membership funnel. Sample visuals are labeled previews.
+// Honest membership page: no invented social proof, income guarantees, or scarcity.
+import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import BrandMark from "../components/BrandMark";
+import FunnelVideoSlot, { UseCaseVideoTabs } from "../components/FunnelVideoSlot";
+import {
+  AwardPlaques,
+  CostScaleBar,
+  DoctorScan,
+  EvidenceScorecard,
+  FunnelWaterfall,
+  HubSpokeDiagram,
+  IcebergGraphic,
+  MessageThread,
+  ResearchRadar,
+  VoiceCallCard,
+} from "../components/FunnelGraphics";
 import ProviderLogo from "../components/ProviderLogo";
 import Waveform from "../components/Waveform";
+import { funnelMedia } from "../data/funnelMedia";
 
 const DEMOS = [
   {
     id: "roofing",
     label: "Roofing",
-    objective: "Protect job profit on open estimates before adding more lead spend.",
-    intelligence: "Public site reviewed. Sample CRM snapshot labeled. No live ads or accounting access claimed.",
+    finding: "Unsold estimates totaling $48,200 sat past 14 days with no dated follow-up.",
     explanations: [
-      { status: "supported", text: "Unsold proposals stalled after estimate delivery." },
-      { status: "rejected", text: "The constraint is only more traffic." },
-      { status: "unknown", text: "Crew capacity cannot be confirmed without job-cost records." },
+      { status: "Confirmed", text: "Proposals stalled after the estimate, before a second conversation." },
+      { status: "Ruled out", text: "The only problem is not enough paid traffic." },
+      { status: "Needs check", text: "Crew capacity cannot be confirmed until job costs are connected." },
     ],
-    intervention: "Prepare a follow-up sequence for unsold estimates and a job-profit review.",
-    approval: "Owner approval is required before any outbound follow-up is sent.",
+    intervention: "Prepare follow-up on unsold estimates and a job-profit review.",
+    approval: "Nothing goes to a customer until you say yes.",
   },
   {
     id: "agency",
     label: "Agency",
-    objective: "Find why revenue grew while profit stayed flat.",
-    intelligence: "Public offer reviewed. Sample finance snapshot labeled. Private retainers are not accessed.",
+    finding: "Retainer revenue grew, while $31,400 of monthly margin leaked through unscoped change orders.",
     explanations: [
-      { status: "supported", text: "Scope creep and utilization explain the margin gap." },
-      { status: "rejected", text: "The issue is only a weaker close rate." },
-      { status: "unknown", text: "True contribution margin needs authorized accounting data." },
+      { status: "Confirmed", text: "Scope creep and team load explain the margin gap." },
+      { status: "Ruled out", text: "The issue is only a weaker close rate." },
+      { status: "Needs check", text: "True margin needs your books connected." },
     ],
-    intervention: "Prepare a client-margin review and a scoped change-order checklist.",
-    approval: "Owner approval is required before any client communication is drafted for send.",
+    intervention: "Prepare a client-margin review and a change-order checklist.",
+    approval: "No client note is sent until you say yes.",
   },
   {
     id: "real-estate",
-    label: "Real Estate / Land Investing",
-    objective: "Find viable opportunities already inside the company.",
-    intelligence: "Public listings reviewed. Sample pipeline snapshot labeled. No private seller files claimed.",
+    label: "Real Estate",
+    finding: "$126,000 of pipeline value has no dated next action in 21 days.",
     explanations: [
-      { status: "supported", text: "Idle opportunities lack a dated next action." },
-      { status: "rejected", text: "The only path is buying more lists." },
-      { status: "unknown", text: "Hold-period profit needs authorized finance records." },
+      { status: "Confirmed", text: "Idle deals have no dated next step." },
+      { status: "Ruled out", text: "The only path is buying more lists." },
+      { status: "Needs check", text: "Hold-period profit needs your books connected." },
     ],
-    intervention: "Prepare a next-action sweep on stalled opportunities.",
-    approval: "Owner approval is required before any pipeline write is executed.",
+    intervention: "Prepare a next-step sweep on stalled deals.",
+    approval: "No pipeline change happens until you say yes.",
   },
   {
-    id: "professional-services",
-    label: "Professional Services",
-    objective: "Know what needs attention before the day starts.",
-    intelligence: "Public site reviewed. Sample collections snapshot labeled. Private CRM access is not claimed.",
+    id: "advisory",
+    label: "Advisory",
+    finding: "$19,800 in collections is more than 30 days past due while ad spend held flat.",
     explanations: [
-      { status: "supported", text: "Collections slipped while acquisition spend stayed stable." },
-      { status: "rejected", text: "Sales conversion deteriorated." },
-      { status: "unknown", text: "Delivery capacity needs authorized utilization data." },
+      { status: "Confirmed", text: "Cash collected slipped while ad spend stayed stable." },
+      { status: "Ruled out", text: "Sales conversion fell." },
+      { status: "Needs check", text: "Team capacity needs delivery data connected." },
     ],
-    intervention: "Prepare a collections follow-up and a morning constraint brief.",
-    approval: "Owner approval is required before any collections outreach is sent.",
+    intervention: "Prepare a collections follow-up and a morning brief.",
+    approval: "No collections outreach is sent until you say yes.",
   },
 ] as const;
 
-const LOGOS = ["stripe", "hubspot", "gohighlevel", "meta_ads", "google_ads", "quickbooks", "slack", "gmail", "salesforce", "xero"] as const;
+const LOGOS = [
+  ["stripe", "Stripe"],
+  ["quickbooks", "QuickBooks"],
+  ["hubspot", "HubSpot"],
+  ["gohighlevel", "GoHighLevel"],
+  ["close", "Close"],
+  ["meta_ads", "Meta Ads"],
+  ["google_ads", "Google Ads"],
+  ["ga4", "GA4"],
+  ["slack", "Slack"],
+  ["gmail", "Gmail"],
+  ["twilio", "Twilio"],
+  ["notion", "Notion"],
+] as const;
+
+const CAPABILITIES = [
+  ["Ask DealFlow", "8", [
+    "Remembers your business from one conversation to the next",
+    "Thinks like a CFO, sales director, and operator all at once",
+    "Checks every possible reason before blaming the wrong thing",
+    "Reads files, spreadsheets, and P&Ls",
+    "Looks at your live website and funnel",
+    "Shows the proof when you ask",
+    "Sets a date to check whether the fix worked",
+    "Runs exact financial math—never guesses a number",
+  ]],
+  ["Ads & Acquisition", "6", [
+    "Connects Meta and Google Ads",
+    "Compares ad spend with cash collected",
+    "Spots tired ads and funnel drop-off",
+    "Checks landing pages and mobile forms",
+    "Drafts the fix",
+    "Asks before any live change",
+  ]],
+  ["Your Business Stack", "6", [
+    "Stripe, QuickBooks, Xero, Whop",
+    "HubSpot, GoHighLevel, Close, Salesforce",
+    "GA4 and PostHog",
+    "Gmail, Outlook, Slack, Twilio",
+    "And 1,000+ tools your team already runs on",
+    "Spreadsheet import on day one",
+  ]],
+  ["Daily Heartbeat", "6", [
+    "Checks your numbers at 9 AM and 3 PM",
+    "Looks overnight for cash and follow-up gaps",
+    "Watches for sudden drops in collections or conversion",
+    "Only reaches out when real money or conversion actually moves",
+    "Stays quiet after hours unless you ask otherwise",
+    "Stays silent when nothing moved",
+  ]],
+  ["Reaches out first", "6", [
+    "Morning brief inside DealFlow",
+    "Text and WhatsApp alerts",
+    "Slack and email summaries",
+    "A short call when something material breaks",
+    "Shows what will change, and the risk, before you say yes",
+    "Never sends an email, changes an ad, or touches your CRM without your yes",
+  ]],
+  ["Fixes and follow-through", "6", [
+    "Runs exact financial math—never guesses a number",
+    "Waits for your yes before any outside change",
+    "Creates the tasks and the fix",
+    "Checks the result on the date you set",
+    "Measures cash collected, not activity",
+    "Updates what it knows after the result is in",
+  ]],
+  ["Deep Research", "6", [
+    "Competitor pricing and offers",
+    "Public positioning and ads",
+    "How buyers move from first click to paid",
+    "Market and industry benchmarks",
+    "Reviews and the objections buyers repeat",
+    "A running log of what competitors changed",
+  ]],
+  ["DealFlow Academy", "5", [
+    "Ready-to-run strategy plays",
+    "One click: Run on my business",
+    "Checks what must be connected first",
+    "Industry packs for Roofing, HVAC, Agency, Real Estate, E-commerce, Advisory",
+    "Tracks whether the play moved cash or conversion",
+  ]],
+  ["Named Human CSM", "5", [
+    "Day 1 goals and priorities",
+    "Done-with-you setup of the tools you already use",
+    "30-day implementation plan",
+    "Weekly progress reviews",
+    "A specialist when the work needs one",
+  ]],
+  ["Private Owner Network", "5", [
+    "Peer circles by verified revenue",
+    "Introductions only when both owners agree",
+    "Private founder dinners and roundtables",
+    "$1M–$1B verified achievement awards",
+    "6-month and multi-year loyalty recognition",
+  ]],
+] as const;
 
 const FAQS = [
-  ["What does the public diagnostic access?", "Only the information you submit and any public page that can be fetched. Private CRM, finance, and advertising systems are never claimed."],
-  ["Is the $1,000 membership a software seat?", "No. It is a private operating membership with a named CSM, Academy, and a private network."],
-  ["Are the industry demos live member results?", "No. They are labeled simulations so an owner can see the investigation loop without invented outcomes."],
-  ["Who is admission for?", "Established owners with operating maturity and a fit for done-with-you implementation. There is no fake scarcity."],
-];
+  ["How is this different from ChatGPT or Claude?", "Those tools answer the question in front of them. DealFlow remembers your business, reads your real numbers across accounting, CRM, and ads, checks every possible reason before blaming the wrong thing, prepares the fix, and waits for your yes."],
+  ["Is this just a chatbot or a pretty dashboard?", "No. Chat is how you talk to it. The work is finding the leak, preparing the fix, waiting for your yes, and checking cash collected after the work is done. A named CSM stays with you."],
+  ["Do I need to be technical to connect my systems?", "No. Your named CSM sets it up with you. You connect the tools you already use. If a live connection is not ready, a spreadsheet import works on day one."],
+  ["Will DealFlow ever send emails, change ads, or touch my CRM without my approval?", "No. It reads first. It never sends an email, changes an ad, or touches your CRM without your yes."],
+  ["What if I only have one specific bottleneck right now?", "That is the usual start. DealFlow finds the one leak that is holding cash back—follow-up, collections, margin, the funnel, or team capacity—before anyone talks about more spend."],
+  ["What does my named CSM actually do vs. what DealFlow does?", "DealFlow finds the leak, prepares the fix, does the approved work, and checks the result. Your CSM maps goals, sets up your tools with you, reviews progress weekly, and brings in a specialist when a person is needed."],
+  ["How does proactivity avoid spamming me with notifications?", "It checks at 9 AM and 3 PM, only reaches out when real money or conversion actually moves, stays quiet after hours, and stays silent when nothing changed."],
+  ["What industries does DealFlow work for?", "Established product and service businesses. Industry packs cover Roofing, Plumbing and HVAC, Agency, Real Estate, E-commerce, and Advisory."],
+  ["How much is it, and what if I want to cancel?", "Membership is $1,000 per month, $12,000 per year. There is no long-term lock-in. Cancel anytime."],
+  ["How quickly do we get set up after applying?", "After fit is confirmed, Day 1 is a working session with your CSM. Core tools connect in the first days. The first investigation and approved fix sit inside the 30-day plan."],
+] as const;
 
-function WorkspacePreview({ demoId }: { demoId: string }) {
+const PLAYBOOKS = [
+  "Find the one leak holding cash back",
+  "Recover stalled proposals",
+  "Compare ad spend with cash collected",
+  "Build a 13-week cash forecast",
+  "Find where the funnel drops",
+  "Get the owner out of every decision",
+] as const;
+
+const VERTICALS = [
+  ["Roofing", "Unsold estimates and job margin"],
+  ["Plumbing & HVAC", "Crew use and maintenance renewals"],
+  ["Agencies", "Client margin, scope creep, and churn"],
+  ["Real Estate & Land Investing", "Seller follow-up and how long cash is tied up"],
+  ["E-commerce", "Margin after ads, and tired creative"],
+  ["Advisory / Consulting", "Collections and delivery capacity"],
+] as const;
+
+const AWARDS = ["$1M", "$5M", "$10M", "$20M", "$50M", "$100M", "$500M", "$1B"] as const;
+const LOYALTY = ["6 mo", "1 yr", "2 yr", "5 yr", "10 yr"] as const;
+
+const VALUE_STACK = [
+  "A partner that remembers your business and reads your real numbers",
+  "A 90-day plan and ready-to-run plays",
+  "The tools you already use, plus 1,000+ more your team already runs on",
+  "A named CSM and done-with-you setup",
+  "Daily checks and a heads-up when cash or conversion moves",
+  "DealFlow Academy",
+  "A private owner network and verified achievement awards",
+] as const;
+
+function WorkspacePreview({
+  demoId,
+  onDemoChange,
+}: {
+  demoId: string;
+  onDemoChange: (id: (typeof DEMOS)[number]["id"]) => void;
+}) {
   const demo = useMemo(() => DEMOS.find((d) => d.id === demoId) || DEMOS[0], [demoId]);
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState("");
 
   return (
-    <div className="preview-shell" aria-label="DealFlow Intelligence workspace preview">
-      <div className="preview-chrome">
-        <span className="preview-brand">DealFlow</span>
-        <nav>
-          <span className="on">Intelligence</span>
-          <span>Work</span>
-          <span>Connections</span>
-        </nav>
+    <div className="concierge-frame" aria-label="DealFlow Concierge workspace preview">
+      <div className="concierge-frame-bar">
+        <span className="concierge-frame-brand">DealFlow</span>
+        <div className="concierge-tabs" role="tablist" aria-label="Industry preview">
+          {DEMOS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={demoId === item.id}
+              className={`concierge-tab${demoId === item.id ? " on" : ""}`}
+              onClick={() => {
+                onDemoChange(item.id);
+                setOpen(false);
+                setSent("");
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <span className="concierge-frame-meta">Today</span>
       </div>
-      <div className="preview-body">
-        <p className="preview-sim">Simulation · {demo.label}</p>
+      <div className="concierge-frame-body">
+        <p className="sample-tag">Sample preview</p>
         <Waveform />
-        <h2 className="preview-greeting">Good morning.</h2>
-        <article className="intel-finding">
-          <p className="preview-objective"><strong>Objective.</strong> {demo.objective}</p>
-          <p className="intel-finding-text">{demo.intelligence}</p>
-          <button type="button" className="ghost small intel-disclose" onClick={() => setOpen((v) => !v)}>
+        <h2 className="concierge-frame-greeting">Good morning.</h2>
+        <article className="concierge-frame-finding">
+          <p>{demo.finding}</p>
+          <button
+            type="button"
+            className="evidence-toggle"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+          >
             {open ? "Hide evidence" : "View evidence"}
           </button>
-          {open && (
-            <div className="intel-evidence">
-              <p className="preview-label">Competing explanations</p>
-              {demo.explanations.map((item) => (
-                <p key={item.text}><span className="pill dim">{item.status}</span> {item.text}</p>
-              ))}
-              <p><strong>Prepared intervention.</strong> {demo.intervention}</p>
-              <p><strong>Approval gate.</strong> {demo.approval}</p>
-              <p className="intel-impact">Preview only. Sample workspace, not a live company.</p>
-            </div>
-          )}
+          <div className={`evidence-panel${open ? " open" : ""}`}>
+            <p className="evidence-label">Possible reasons</p>
+            {demo.explanations.map((item) => (
+              <p key={item.text} className="evidence-line">
+                <span>{item.status}</span> {item.text}
+              </p>
+            ))}
+            <p><strong>Prepared fix.</strong> {demo.intervention}</p>
+            <p><strong>Your yes.</strong> {demo.approval}</p>
+          </div>
         </article>
-        {sent && <p className="preview-reply">DealFlow: I can investigate that against connected records after you sign in.</p>}
+        {sent && <p className="preview-reply">After membership, DealFlow can check that against your real numbers.</p>}
         <form
-          className="preview-composer"
+          className="concierge-ask"
           onSubmit={(e) => {
             e.preventDefault();
             if (!draft.trim()) return;
@@ -122,7 +287,7 @@ function WorkspacePreview({ demoId }: { demoId: string }) {
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Ask DealFlow anything…"
-            aria-label="Preview composer"
+            aria-label="Ask DealFlow anything"
           />
           <button className="send-orb" type="submit" aria-label="Send">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
@@ -135,113 +300,512 @@ function WorkspacePreview({ demoId }: { demoId: string }) {
   );
 }
 
+function MockCard({ kicker, title, children }: { kicker: string; title: string; children: ReactNode }) {
+  return (
+    <article className="mock-card">
+      <p className="sample-tag">{kicker}</p>
+      <h3>{title}</h3>
+      {children}
+    </article>
+  );
+}
+
+function WalkthroughRow({
+  num,
+  title,
+  copy,
+  visual,
+  flip,
+}: {
+  num: string;
+  title: string;
+  copy: ReactNode;
+  visual: ReactNode;
+  flip?: boolean;
+}) {
+  return (
+    <article className={`walk-row${flip ? " flip" : ""}`}>
+      <div className="walk-copy">
+        <p className="walk-num">{num}</p>
+        <h3>{title}</h3>
+        {typeof copy === "string" ? <p>{copy}</p> : copy}
+      </div>
+      <div className="walk-visual">{visual}</div>
+    </article>
+  );
+}
+
 export default function Landing() {
-  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("professional-services");
+  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("roofing");
 
   return (
-    <div className="public-shell">
+    <div className="public-shell funnel-shell">
       <header className="public-top">
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
+          <a href="#capabilities">Capabilities</a>
+          <a href="#use-cases">Use Cases</a>
+          <a href="#membership">Membership</a>
           <Link to="/diagnostic">Diagnostic</Link>
-          <Link to="/briefing">Briefing</Link>
           <Link to="/apply">Apply</Link>
           <Link to="/login">Member access</Link>
         </nav>
       </header>
 
-      <section className="public-hero public-hero-split">
-        <div>
-          <p className="public-kicker">Private membership for established owners</p>
+      <section className="funnel-hero">
+        <div className="funnel-hero-copy">
+          <p className="public-kicker">Private membership · $1,000 / month</p>
           <h1>An intelligent partner for your entire business.</h1>
-          <p className="public-lead">
-            DealFlow investigates the company, identifies what needs to happen next, and helps implement it
-            with a named customer-success lead. The signed-in product is a chat workspace, with evidence
-            revealed only when you ask for it.
+          <p className="funnel-subhead">
+            DealFlow reads your real numbers across accounting, CRM, and ads, finds where cash is leaking,
+            prepares the fix, and does the work only after you say yes—with a named CSM beside you.
           </p>
-          <div className="public-cta">
-            <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
+          <div className="public-cta funnel-cta-row">
+            <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
             <Link to="/apply" className="public-btn">Apply for membership</Link>
           </div>
-          <p className="public-note">Flagship membership is $1,000 per month. No invented results or scarcity.</p>
         </div>
-        <div>
-          <div className="industry-switcher" role="tablist" aria-label="Industry Demo Switcher">
-            {DEMOS.map((demo) => (
-              <button
-                key={demo.id}
-                type="button"
-                role="tab"
-                aria-selected={demoId === demo.id}
-                className={`suggest-pill${demoId === demo.id ? " on" : ""}`}
-                onClick={() => setDemoId(demo.id)}
-              >
-                {demo.label}
-              </button>
-            ))}
-          </div>
-          <WorkspacePreview demoId={demoId} />
-        </div>
+        <WorkspacePreview demoId={demoId} onDemoChange={setDemoId} />
       </section>
 
-      <section className="public-section">
-        <h2>The 4 Pillars</h2>
-        <div className="public-pillars">
-          {[
-            ["Understand", "Persistent company memory, connected systems, and investigations that test competing explanations."],
-            ["Implement", "Prepared interventions, approval-gated execution, verification, and outcome measurement."],
-            ["Develop", "Academy playbooks that run on the member’s business, with prerequisites and measurement."],
-            ["Connect", "A private network organized by verified operating context, with mutual-consent introductions."],
-          ].map(([t, d]) => (
-            <article key={t}>
-              <h3>{t}</h3>
-              <p>{d}</p>
+      <section className="funnel-section logo-band">
+        <div className="logo-marquee" aria-label="Tools DealFlow can connect">
+          <div className="logo-track">
+            {[...LOGOS, ...LOGOS].map(([id, name], i) => (
+              <span key={`${id}-${i}`} className="logo-chip">
+                <ProviderLogo provider={id} badge />
+                <span>{name}</span>
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className="funnel-caption">
+          Stripe, QuickBooks, HubSpot, GoHighLevel, Close, Meta Ads, Google Ads, GA4, Slack, Gmail, Twilio, Notion,
+          and 1,000+ tools your team already runs on. It reads first. Nothing changes without your yes.
+        </p>
+      </section>
+
+      <section className="funnel-section video-band">
+        <FunnelVideoSlot slot={funnelMedia.heroOverview} kicker="See it work" />
+      </section>
+
+      <section className="funnel-section disclaimer-band">
+        <details className="disclaimer-bar">
+          <summary>Straight talk &amp; disclaimer</summary>
+          <p>
+            DealFlow does not guarantee financial results. It works best for action-taking $1M–$50M owners who connect
+            their real systems and execute. DealFlow never invents outcomes and never changes anything without your yes.
+            Sample previews on this page are labeled. They are not live member results.
+          </p>
+        </details>
+      </section>
+
+      <section className="funnel-section" id="capabilities">
+        <p className="public-kicker">DealFlow Capabilities</p>
+        <h2>What you actually get, with exact counts.</h2>
+        <p className="funnel-caption">Ten groups. Fifty-nine named jobs. Each one is a real piece of work, not a slogan.</p>
+        <div className="capability-index">
+          {CAPABILITIES.map(([title, count, items]) => (
+            <article key={title}>
+              <header>
+                <h3>{title}</h3>
+                <span>{count}</span>
+              </header>
+              <ul>
+                {items.map((item) => <li key={item}>{item}</li>)}
+              </ul>
             </article>
           ))}
         </div>
       </section>
 
-      <section className="public-section">
-        <h2>Proactive intelligence and autonomous execution</h2>
-        <ol className="public-loop">
-          <li><strong>Investigate.</strong> Competing explanations are tested against authorized records.</li>
-          <li><strong>Prepare.</strong> An intervention is drafted with scope, consequences, and missing data.</li>
-          <li><strong>Approve.</strong> Consequential writes wait for the owner.</li>
-          <li><strong>Verify.</strong> Heartbeat routines check whether the constraint moved.</li>
+      <section className="funnel-section apply-band">
+        <p className="public-kicker">Apply in three minutes</p>
+        <h2>Built for established $1M–$50M product and service businesses looking to solve their real operating constraints.</h2>
+        <ol className="apply-steps-long">
+          <li><span>01</span> A few questions about your business</li>
+          <li><span>02</span> Finish, and our team reviews fit &amp; prepares your 30-day brief</li>
+          <li><span>03</span> Not the right fit yet? We tell you plainly, and we don’t pitch you.</li>
         </ol>
-      </section>
-
-      <section className="public-section">
-        <h2>Integration ecosystem</h2>
-        <p className="public-lead">Authorize the systems you already run. Authentication is never simulated.</p>
-        <div className="integration-strip">
-          {LOGOS.map((id) => (
-            <span key={id} className="integration-logo">
-              <ProviderLogo provider={id} badge />
-            </span>
-          ))}
+        <div className="public-cta funnel-cta-row">
+          <Link to="/apply" className="primary public-btn">Apply in 3 minutes</Link>
+          <Link to="/diagnostic" className="public-btn">Run free diagnostic</Link>
         </div>
       </section>
 
-      <section className="public-section public-split">
-        <article>
-          <h2>Done-with-you onboarding</h2>
-          <p>A named CSM runs Day 1–30 discovery, connection, first investigation, and the first approval-gated intervention.</p>
-        </article>
-        <article>
-          <h2>Academy and private network</h2>
-          <p>Playbooks run on the member’s business. Introductions require mutual consent and verified operating context.</p>
-        </article>
+      <section className="funnel-section walk-stack" id="membership">
+        <p className="public-kicker">Membership</p>
+        <h2>Everything you get when you join</h2>
+
+        <WalkthroughRow
+          num="01"
+          title="A partner for the business, not a chat window"
+          copy={(
+            <>
+              <p>Generic tools wait for you to ask, guess from the public web, and forget tomorrow.</p>
+              <p>DealFlow remembers your business, reads your real numbers across accounting, CRM, and ads, thinks like a CFO, sales director, and operator all at once, and checks every possible reason before blaming the wrong thing.</p>
+            </>
+          )}
+          visual={<IcebergGraphic />}
+        />
+
+        <WalkthroughRow
+          num="02"
+          title="Day-1 onboarding with your named CSM"
+          copy={(
+            <>
+              <p>Day 1 is a working session with your named CSM. Goals, cash leaks, and the tools you already run are mapped before any live work is proposed.</p>
+              <p>You leave with a 30-day plan: what gets connected, what gets checked first, and which actions wait for your yes.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <MockCard kicker="Sample preview" title="Day 1 with your CSM">
+              <ol className="mock-steps">
+                <li>Business goals</li>
+                <li>Tools to connect</li>
+                <li>First look at the leak</li>
+                <li>30-day plan</li>
+              </ol>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="03"
+          title="The complete 90-day plan"
+          copy={(
+            <>
+              <p>The plan starts with simple funnel math, then names the leaks in order. The figures beside this copy are a sample. They are not a forecast or a promise.</p>
+              <p>Weeks 1–4 fix the leak. Weeks 5–8 scale only what held. Weeks 9–12 add the next lever. The costly mistake is buying more ads before the mobile form leak is fixed.</p>
+            </>
+          )}
+          visual={<FunnelWaterfall />}
+        />
+
+        <WalkthroughRow
+          num="04"
+          title="Done-with-you setup of the tools you already use"
+          copy={(
+            <>
+              <p>Your CSM connects payments, books, CRM, ads, inbox, and messaging with you. A missing connection stays labeled as missing.</p>
+              <p>DealFlow reads first. It never sends an email, changes an ad, or touches your CRM without your yes. A spreadsheet import works on day one if a live connection is not ready.</p>
+            </>
+          )}
+          flip
+          visual={<HubSpokeDiagram />}
+        />
+
+        <WalkthroughRow
+          num="05"
+          title="Weekly follow-through with your CSM"
+          copy={(
+            <>
+              <p>Every week, your CSM checks whether cash collected moved. Activity is not the score.</p>
+              <p>The sample thread uses Sam Okonkwo from the DealFlow CSM roster. Customer outreach waits until you review the list.</p>
+            </>
+          )}
+          visual={(
+            <MockCard kicker="Sample preview" title="Week 2 with Sam">
+              <MessageThread
+                status="Watching your numbers"
+                lines={[
+                  { who: "dealflow", text: "Sam Okonkwo: Week 2 collections follow-up is drafted. Cash collected is still the measure." },
+                  { who: "owner", text: "Approve the internal task. Hold the customer send until I review the list." },
+                  { who: "dealflow", text: "Logged. Customer outreach stays held. Next check is the date we set." },
+                ]}
+              />
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="06"
+          title="Ready-to-run plays"
+          copy={(
+            <>
+              <p>These are jobs, not slogans: find the leak, recover stalled proposals, compare ad spend with cash collected, build a 13-week cash forecast, find where the funnel drops, and get the owner out of every decision.</p>
+              <p>Each play can run on your business after the needed tools are connected. A cash forecast stays blocked until the books are connected. DealFlow does not invent the missing numbers.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <div className="playbook-grid">
+              {PLAYBOOKS.map((title) => (
+                <article key={title} className="playbook-card">
+                  <h3>{title}</h3>
+                  <span>Run on my business</span>
+                </article>
+              ))}
+            </div>
+          )}
+        />
+
+        <WalkthroughRow
+          num="07"
+          title="One platform, any industry"
+          copy={(
+            <>
+              <p>Roofing looks at unsold estimates and job margin. Plumbing and HVAC look at crew use and maintenance renewals. Agencies look at client margin, scope creep, and churn.</p>
+              <p>Real estate looks at seller follow-up and how long cash is tied up. E-commerce looks at margin after ads. Advisory looks at collections and delivery capacity.</p>
+            </>
+          )}
+          visual={(
+            <div className="vertical-grid">
+              {VERTICALS.map(([title, job]) => (
+                <article key={title}>
+                  <h3>{title}</h3>
+                  <p>{job}</p>
+                </article>
+              ))}
+            </div>
+          )}
+        />
+
+        <WalkthroughRow
+          num="08"
+          title="DealFlow Academy"
+          copy={(
+            <>
+              <p>Academy is the set of plays behind the membership: what must be connected first, and how the result will be judged.</p>
+              <p>A lesson is not done because it was opened. The result is cash collected, follow-up closed, or the leak actually fixed.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <MockCard kicker="Sample preview" title="Academy tracker">
+              <ul className="academy-track">
+                <li><strong>Find the one leak holding cash back</strong><span>Ready · Result: the leak moved</span></li>
+                <li><strong>Build a 13-week cash forecast</strong><span>Blocked until the books are connected</span></li>
+                <li><strong>Compare ad spend with cash collected</strong><span>Result: cash in versus ad spend</span></li>
+              </ul>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="09"
+          title="Private owner network and live gatherings"
+          copy={(
+            <>
+              <p>Peer circles are grouped by verified revenue. Introductions happen only when both owners agree. Dinners and roundtables stay private.</p>
+              <p>DealFlow does not publish member names, revenue, or results without consent.</p>
+            </>
+          )}
+          visual={(
+            <MockCard kicker="Sample preview" title="Private Circle">
+              <ul className="academy-track">
+                <li><strong>$5M–$20M operators</strong><span>Revenue-verified peer circle</span></li>
+                <li><strong>Introduction</strong><span>Waiting on both owners</span></li>
+                <li><strong>Private dinner and roundtable</strong><span>Invitation only after verification</span></li>
+              </ul>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="10"
+          title="$1M+ verified achievement awards and loyalty recognition"
+          copy={(
+            <>
+              <p>Awards run from $1M through $1B as individually numbered physical pieces. A milestone is not granted from a screenshot or a self-reported figure. Cash has to reconcile.</p>
+              <p>Loyalty marks are time-based: 6 months, 1 year, 2 years, 5 years, and 10 years. They are not for sale, and they are not a claim that DealFlow caused the revenue.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <MockCard kicker="Sample preview" title="Milestone plaques">
+              <AwardPlaques marks={AWARDS} />
+              <div className="award-rail loyalty">
+                {LOYALTY.map((mark) => <span key={mark}>{mark}</span>)}
+              </div>
+            </MockCard>
+          )}
+        />
       </section>
 
-      <section className="public-section public-pricing">
-        <h2>Membership pricing</h2>
-        <p className="pricing-amount">$1,000 <span>per month</span></p>
-        <p className="public-lead">Private membership for established owners. Includes the Intelligence workspace, Work, Connections, Academy, Network, and a named CSM.</p>
+      <section className="funnel-section" id="use-cases">
+        <p className="public-kicker">Use Cases</p>
+        <h2>Not another AI tool. Your next great hire.</h2>
+        <UseCaseVideoTabs slots={funnelMedia.useCaseDemo} />
+
+        <WalkthroughRow
+          num="01"
+          title="It learns your business once, and remembers."
+          copy={(
+            <>
+              <p>Most tools start from zero every morning. DealFlow learns the company once: goals, leaks, tools, offers, and what already worked.</p>
+              <p>When the business changes, it asks before it updates what it knows. You say yes, and the new fact is kept.</p>
+            </>
+          )}
+          visual={(
+            <MockCard kicker="Sample preview" title="Business profile">
+              <p>Meridian Advisory · $12.4M sample company</p>
+              <p>Goal: protect cash collected. Leak: invoices aging past due.</p>
+              <div className="approve-row">
+                <span>Your business changed. Update what DealFlow knows?</span>
+                <button type="button" className="primary public-btn">Approve</button>
+              </div>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="02"
+          title="It finds what needs work, and reaches out first."
+          copy={(
+            <>
+              <p>A hire who only answers when asked still waits on you to notice the leak. DealFlow checks your numbers and reaches out when cash collected, conversion, or follow-up actually moved.</p>
+              <p>It prepares the fix, logs it, and waits. Nothing goes out on its own.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <MockCard kicker="Sample preview" title="Morning alert">
+              <MessageThread
+                lines={[
+                  { who: "dealflow", text: "Collections fell $48,200 while ad spend stayed flat after Tuesday’s mobile release. Want me to prepare the fix and assign it?" },
+                  { who: "owner", text: "Yes" },
+                  { who: "dealflow", text: "Prepared and waiting for your approval." },
+                ]}
+              />
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="03"
+          title="You don’t need to know what’s broken."
+          copy={(
+            <>
+              <p>You don’t walk into a doctor’s office knowing the diagnosis. Tell DealFlow what hurts—leads dried up, proposals stopped closing, cash feels tight despite record revenue—and it checks offers, cash, marketing, sales follow-up, and delivery to find the one leak.</p>
+              <p>More traffic is the wrong move if proposals are sitting unsold. DealFlow names the leak first, then prepares the fix.</p>
+            </>
+          )}
+          visual={<DoctorScan />}
+        />
+
+        <WalkthroughRow
+          num="04"
+          title="It checks every possible reason before blaming the wrong thing."
+          copy={(
+            <>
+              <p>One guess can waste a quarter. DealFlow holds every possible reason in the open: confirmed, ruled out, or still needs a check.</p>
+              <p>The sample card checks a mobile form release against sales conversion, incomplete tracking, and traffic mix.</p>
+            </>
+          )}
+          flip
+          visual={<EvidenceScorecard />}
+        />
+
+        <WalkthroughRow
+          num="05"
+          title="It studies competitors and the market in public."
+          copy={(
+            <>
+              <p>DealFlow looks at competitor pricing, offers, ads, reviews, and search trends, then writes a short brief. Prior looks stay on file.</p>
+              <p>The work uses public sources. It never claims a competitor’s private CRM, ad account, or books.</p>
+            </>
+          )}
+          visual={<ResearchRadar />}
+        />
+
+        <WalkthroughRow
+          num="06"
+          title="It does real work in the tools you already use—only with your yes."
+          copy={(
+            <>
+              <p>DealFlow can create tasks, draft the fix, and prepare the change. You see what will happen, what will be touched, and the risk before anything leaves.</p>
+              <p>After you say yes, it does only that work, then checks the result against cash collected.</p>
+            </>
+          )}
+          flip
+          visual={(
+            <MockCard kicker="Sample preview" title="Waiting on your yes">
+              <p><strong>The work.</strong> Create follow-up tasks for 14 unsold estimates.</p>
+              <p><strong>What it touches.</strong> Internal tasks only. No customer send.</p>
+              <p><strong>Risk.</strong> Low. Easy to undo. No customer contact.</p>
+              <button type="button" className="primary public-btn">Approve and run</button>
+              <p className="public-note">Result checked and logged.</p>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="07"
+          title="Give it a daily rhythm, and a line it should not ignore."
+          copy={(
+            <>
+              <p>Tell DealFlow what matters, which tools it may read, and the drop that counts. It checks at 9 AM and 3 PM. If collections fall more than 15%, it looks into why.</p>
+              <p>If nothing changed, it stays quiet. A partner that pings all day is just another inbox.</p>
+            </>
+          )}
+          visual={(
+            <MockCard kicker="Sample preview" title="Daily rhythm">
+              <div className="routine-steps">
+                <p>Your business + your tools + the drop that matters</p>
+                <p>Checks at 9 AM and 3 PM</p>
+                <p>Collections drop more than 15%</p>
+                <p>Stays quiet if nothing changed</p>
+              </div>
+            </MockCard>
+          )}
+        />
+
+        <WalkthroughRow
+          num="08"
+          title="Talk to it out loud—and let it call you when something real breaks."
+          copy={(
+            <>
+              <p>You can talk to DealFlow out loud. When cash or conversion actually moves, it can call with a short brief: what moved, what stayed flat, what was prepared, and what still needs your yes.</p>
+              <p>A call is not permission to change anything. You still decide.</p>
+            </>
+          )}
+          flip
+          visual={<VoiceCallCard />}
+        />
       </section>
 
-      <section className="public-section">
-        <h2>Frequently asked questions</h2>
+      <section className="funnel-section offer-stack">
+        <p className="public-kicker">Membership</p>
+        <h2>What you get, and what you pay</h2>
+        <ul className="value-stack">
+          {VALUE_STACK.map((item) => <li key={item}>{item}</li>)}
+        </ul>
+        <article className="membership-card">
+          <p className="public-kicker">Your membership</p>
+          <p className="membership-price">$1,000 <span>/ month</span></p>
+          <p className="funnel-caption">$12,000 / year. No long-term lock-in. Cancel anytime.</p>
+          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
+        </article>
+
+        <div className="justify-block">
+          <h2>How to justify $12,000 a year.</h2>
+          <p className="justify-lead">It’s priced on leverage, not software seats.</p>
+          <CostScaleBar />
+          <div className="justify-grid">
+            <article>
+              <p className="evidence-label">Senior hire</p>
+              <h3>$120,000–$250,000 / yr</h3>
+              <p>A single senior ops, finance, or marketing hire, before benefits.</p>
+            </article>
+            <article>
+              <p className="evidence-label">DealFlow membership</p>
+              <h3>$12,000 / yr</h3>
+              <p>$1,000 / month. The membership only needs to find and fix one leaked funnel, stalled proposal backlog, or margin leak to make the cost look small.</p>
+            </article>
+          </div>
+          <p>
+            The day you join, we’re ahead. Our job in the first 30 days is to swing the math back in your favor as fast as possible.
+            This is not a guarantee of recovered cash or any financial result.
+          </p>
+          <FunnelVideoSlot slot={funnelMedia.priceJustification} kicker="The math, on camera" />
+        </div>
+      </section>
+
+      <section className="funnel-section funnel-faq-wrap">
+        <p className="public-kicker">Questions owners ask</p>
+        <h2>Straight answers before you apply</h2>
         <div className="public-faq">
           {FAQS.map(([q, a]) => (
             <details key={q}>
@@ -252,12 +816,12 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="public-section public-close">
-        <h2>Apply for private membership.</h2>
-        <p>Private CRM, finance, and advertising data are never claimed without authorization.</p>
-        <div className="public-cta">
-          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
-          <Link to="/briefing" className="public-btn">Open the briefing</Link>
+      <section className="funnel-section funnel-close">
+        <h2>Know what needs to happen next. Make it happen.</h2>
+        <div className="public-cta funnel-cta-row">
+          <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
+          <Link to="/apply" className="public-btn">Apply for membership</Link>
+          <Link to="/login" className="public-btn">Member access</Link>
         </div>
       </section>
 

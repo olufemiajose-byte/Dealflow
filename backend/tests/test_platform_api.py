@@ -46,9 +46,10 @@ def test_public_funnel_and_auth_platform(client):
     assert diag.status_code == 200
     assert "private" in diag.json()["disclaimer"].lower()
 
+    apply_email = f"apply-{uuid.uuid4()}@example.com"
     apply = client.post("/api/funnel/apply", json={
         "full_name": "Jordan Lee",
-        "email": f"apply-{uuid.uuid4()}@example.com",
+        "email": apply_email,
         "company": "Lee Roofing",
         "industry": "roofing",
         "ownership_role": "Owner",
@@ -60,6 +61,17 @@ def test_public_funnel_and_auth_platform(client):
     assert apply.json()["qualification"] == "qualified"
     assert apply.json()["brief"]["title"]
     assert apply.json()["brief"]["first_30_days"]
+
+    checkout = client.post("/api/membership/checkout", json={
+        "application_id": apply.json()["id"],
+        "email": apply_email,
+    })
+    assert checkout.status_code == 200
+    body = checkout.json()
+    assert body["configured"] is False
+    assert body["url"] is None
+    assert "Stripe billing keys are configured" in body["message"]
+    assert "application" in body["message"].lower()
 
     headers = _signup(client)
     home = client.get("/api/intelligence/home", headers=headers)

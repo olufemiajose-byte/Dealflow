@@ -3,8 +3,14 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import PublicChrome from "../components/PublicChrome";
 
-const STEPS = ["Identity", "Company", "Fit"];
+const STEPS = [
+  ["01", "Identity"],
+  ["02", "Company"],
+  ["03", "Operating Fit"],
+] as const;
 const DRAFT_KEY = "dealflow-apply-draft";
+const CHECKOUT_FALLBACK =
+  "Membership enrollment checkout activates once Stripe billing keys are configured on this host — your application & CSM brief are saved";
 
 type ApplyForm = {
   full_name: string; email: string; company: string; website: string; industry: string;
@@ -13,7 +19,7 @@ type ApplyForm = {
 };
 
 const EMPTY: ApplyForm = {
-  full_name: "", email: "", company: "", website: "", industry: "professional-services",
+  full_name: "", email: "", company: "", website: "", industry: "advisory",
   ownership_role: "Owner", revenue_range: "1m_5m", employees: "",
   objectives: "", constraints: "", systems: "", attribution: "",
 };
@@ -36,6 +42,8 @@ export default function Apply() {
   const [result, setResult] = useState<any>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutNote, setCheckoutNote] = useState("");
 
   useEffect(() => {
     if (result) return;
@@ -83,79 +91,123 @@ export default function Apply() {
     setBusy(false);
   }
 
+  async function enroll() {
+    if (!result?.id) return;
+    setCheckoutBusy(true);
+    setCheckoutNote("");
+    setErr("");
+    try {
+      const res = await api.post("/api/membership/checkout", {
+        application_id: result.id,
+        email: form.email,
+      });
+      if (res?.url) {
+        window.location.href = res.url;
+        return;
+      }
+      setCheckoutNote(res?.message || CHECKOUT_FALLBACK);
+    } catch (e: any) {
+      setCheckoutNote(e.message || CHECKOUT_FALLBACK);
+    }
+    setCheckoutBusy(false);
+  }
+
   return (
     <PublicChrome current="apply">
-      <section className="public-section public-form-wrap">
-        <p className="public-kicker">Private organization</p>
-        <h1>Membership application</h1>
-        <p className="public-lead">Qualification is based on ownership, maturity, and fit. There is no fake scarcity and no generic sales form.</p>
-        <p className="public-note">Data-use note: the application is used to review admission, prepare onboarding, and contact you about membership. It is not sold.</p>
-        <div className="public-steps">{STEPS.map((s, i) => <span key={s} className={i === step ? "on" : ""}>{s}</span>)}</div>
-        {result ? (
-          <div className="public-result">
-            <h2>Application received</h2>
-            <p>{result.message}</p>
-            <p>Qualification: {result.qualification}. Next route: {result.route}.</p>
-            {result.brief && (
-              <article className="apply-brief">
-                <h3>Implementation brief preview</h3>
-                <p>{result.brief.title}</p>
-                <p><strong>Objective.</strong> {result.brief.objective}</p>
-                <p><strong>Constraint.</strong> {result.brief.constraint}</p>
-                <ol>{(result.brief.first_30_days || []).map((line: string) => <li key={line}>{line}</li>)}</ol>
-                <p className="public-note">{result.brief.note}</p>
-              </article>
-            )}
-            <Link to="/login" className="public-btn">Member access</Link>
+      <section className="funnel-page apply-page">
+        <header className="funnel-page-head">
+          <p className="public-kicker">Private membership</p>
+          <h1>Membership application</h1>
+          <p className="funnel-subhead">
+            Qualification is based on ownership, maturity, and fit. There is no invented scarcity.
+          </p>
+          <p className="public-note">
+            Data-use note: the application is used to review admission, prepare onboarding, and contact you about membership. It is not sold.
+          </p>
+        </header>
+
+        <div className="apply-card">
+          <div className="funnel-steps apply-steps" aria-label="Application progress">
+            {STEPS.map(([num, label], i) => (
+              <span key={label} className={i === step || result ? "on" : ""}>
+                {num} {label}
+              </span>
+            ))}
           </div>
-        ) : (
-          <form className="public-form" onSubmit={submit}>
-            {step === 0 && (
-              <>
-                <label>Full name<input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} required /></label>
-                <label>Email<input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} required /></label>
-                <label>Ownership role<input value={form.ownership_role} onChange={(e) => set("ownership_role", e.target.value)} required /></label>
-              </>
-            )}
-            {step === 1 && (
-              <>
-                <label>Company<input value={form.company} onChange={(e) => set("company", e.target.value)} required /></label>
-                <label>Website<input value={form.website} onChange={(e) => set("website", e.target.value)} /></label>
-                <label>Industry
-                  <select value={form.industry} onChange={(e) => set("industry", e.target.value)}>
-                    <option value="roofing">Roofing</option>
-                    <option value="real-estate">Real estate / land investing</option>
-                    <option value="agency">Agency</option>
-                    <option value="professional-services">Professional services</option>
-                  </select>
-                </label>
-                <label>Employees<input value={form.employees} onChange={(e) => set("employees", e.target.value)} required /></label>
-              </>
-            )}
-            {step === 2 && (
-              <>
-                <label>Revenue range
-                  <select value={form.revenue_range} onChange={(e) => set("revenue_range", e.target.value)}>
-                    <option value="under_1m">Under $1M</option>
-                    <option value="1m_5m">$1M–$5M</option>
-                    <option value="5m_20m">$5M–$20M</option>
-                    <option value="20m_50m">$20M–$50M</option>
-                    <option value="over_50m">Over $50M</option>
-                  </select>
-                </label>
-                <label>Objectives<textarea value={form.objectives} onChange={(e) => set("objectives", e.target.value)} rows={3} /></label>
-                <label>Current constraints<textarea value={form.constraints} onChange={(e) => set("constraints", e.target.value)} rows={3} /></label>
-                <label>Current systems<input value={form.systems} onChange={(e) => set("systems", e.target.value)} placeholder="CRM, accounting, ads" /></label>
-                <label>How did you hear about DealFlow<input value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder="Briefing, referral, diagnostic" /></label>
-              </>
-            )}
-            {err && <div className="login-error" role="alert">{err}</div>}
-            <div className="public-cta">
-              {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
-              <button className="primary" disabled={busy} type="submit">{step < STEPS.length - 1 ? "Continue" : busy ? "Submitting…" : "Submit application"}</button>
+
+          {result ? (
+            <div className="apply-confirm">
+              <h2>Application received</h2>
+              <p>{result.message}</p>
+              <p>Qualification: {result.qualification}. Next route: {result.route}.</p>
+              {result.brief && (
+                <article className="apply-brief">
+                  <p className="public-kicker">30-Day Implementation Brief</p>
+                  <h3>{result.brief.title}</h3>
+                  <p><strong>Objective.</strong> {result.brief.objective}</p>
+                  <p><strong>Constraint.</strong> {result.brief.constraint}</p>
+                  <ol>{(result.brief.first_30_days || []).map((line: string) => <li key={line}>{line}</li>)}</ol>
+                  <p className="public-note">{result.brief.note}</p>
+                </article>
+              )}
+              <div className="public-cta">
+                <button className="primary" type="button" disabled={checkoutBusy} onClick={enroll}>
+                  {checkoutBusy ? "Opening enrollment…" : "Proceed to $1,000/mo Enrollment"}
+                </button>
+                <Link to="/login" className="public-btn">Member access</Link>
+              </div>
+              {checkoutNote && <p className="checkout-note" role="status">{checkoutNote}</p>}
             </div>
-          </form>
-        )}
+          ) : (
+            <form className="funnel-form" onSubmit={submit}>
+              {step === 0 && (
+                <>
+                  <label>Full name<input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} required /></label>
+                  <label>Email<input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} required /></label>
+                  <label>Ownership role<input value={form.ownership_role} onChange={(e) => set("ownership_role", e.target.value)} required /></label>
+                </>
+              )}
+              {step === 1 && (
+                <>
+                  <label>Company<input value={form.company} onChange={(e) => set("company", e.target.value)} required /></label>
+                  <label>Website<input value={form.website} onChange={(e) => set("website", e.target.value)} /></label>
+                  <label>Industry
+                    <select value={form.industry} onChange={(e) => set("industry", e.target.value)}>
+                      <option value="roofing">Roofing</option>
+                      <option value="real-estate">Real estate</option>
+                      <option value="agency">Agency</option>
+                      <option value="advisory">Advisory</option>
+                      <option value="professional-services">Professional services</option>
+                    </select>
+                  </label>
+                  <label>Employees<input value={form.employees} onChange={(e) => set("employees", e.target.value)} required /></label>
+                </>
+              )}
+              {step === 2 && (
+                <>
+                  <label>Revenue range
+                    <select value={form.revenue_range} onChange={(e) => set("revenue_range", e.target.value)}>
+                      <option value="under_1m">Under $1M</option>
+                      <option value="1m_5m">$1M–$5M</option>
+                      <option value="5m_20m">$5M–$20M</option>
+                      <option value="20m_50m">$20M–$50M</option>
+                      <option value="over_50m">Over $50M</option>
+                    </select>
+                  </label>
+                  <label>Objectives<textarea value={form.objectives} onChange={(e) => set("objectives", e.target.value)} rows={3} /></label>
+                  <label>Current constraints<textarea value={form.constraints} onChange={(e) => set("constraints", e.target.value)} rows={3} /></label>
+                  <label>Current systems<input value={form.systems} onChange={(e) => set("systems", e.target.value)} placeholder="CRM, accounting, ads" /></label>
+                  <label>How did you hear about DealFlow<input value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder="Briefing, referral, diagnostic" /></label>
+                </>
+              )}
+              {err && <div className="login-error" role="alert">{err}</div>}
+              <div className="public-cta">
+                {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
+                <button className="primary" disabled={busy} type="submit">{step < STEPS.length - 1 ? "Continue" : busy ? "Submitting…" : "Submit application"}</button>
+              </div>
+            </form>
+          )}
+        </div>
       </section>
     </PublicChrome>
   );

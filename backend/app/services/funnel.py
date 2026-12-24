@@ -14,6 +14,7 @@ INDUSTRIES = {
     "real-estate": "Find viable opportunities already inside the company.",
     "agency": "Revenue grows but profit does not.",
     "professional-services": "Intelligence working before the owner wakes up.",
+    "advisory": "Surface collections, capacity, and the morning constraint.",
     "ecommerce": "Contribution margin, creative fatigue, and checkout.",
     "construction": "Overruns, subcontractors, receivables, and estimating.",
     "consulting": "Acquisition, collections, delivery capacity, and expansion.",
@@ -163,7 +164,7 @@ def submit_application(payload: dict) -> dict:
         "route": route,
         "message": "Application received. DealFlow will follow up using the contact you provided. No outcome is promised at this stage.",
         "brief": {
-            "title": f"Implementation brief for {payload['company']}",
+            "title": f"30-Day Implementation Brief for {payload['company']}",
             "qualification": qualification,
             "objective": payload.get("objectives") or "Identify the binding operating constraint.",
             "constraint": payload.get("constraints") or "To be confirmed during discovery.",

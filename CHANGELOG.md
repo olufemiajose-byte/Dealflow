@@ -1,5 +1,28 @@
 # Changelog
 
+## 2026-12-24 — Funnel visuals, video slots, and owner-facing copy
+
+### Changed
+- Public funnel copy now uses owner English: cash collected, leaked leads, stalled proposals, and fixes that wait for a yes.
+- Landing visuals now include an illustrated iceberg, funnel waterfall, hub-and-spoke connections, live message threads, a five-part health scan, evidence bars, research radar, voice-call waveform, award plaques, and a cost scale bar.
+- Faceless video slots sit under the hero, at the top of Use Cases, and inside the price justification. Drop a URL in `frontend/src/data/funnelMedia.ts` to go live.
+
+## 2026-12-24 — Long-form public membership funnel
+
+### Changed
+- The public landing page is now a long-form membership funnel: disclaimer, counted capability index, three-minute apply band, numbered 01–10 walkthrough, eight use-case chapters, itemized offer, price justification, and ten executive FAQs.
+- Header anchors now point to Capabilities, Use Cases, Membership, Diagnostic, Apply, and Member access.
+
+## 2026-12-24 — Public funnel editorial elevation
+
+### Changed
+- Public landing, diagnostic, application, and briefing now use a centered luxury editorial layout: obsidian canvas, warm ivory type, and a Concierge workspace preview with industry tabs in the frame.
+- Diagnostic uses a split intake and executive-brief layout so the page stays balanced before and after results.
+- Application confirmation includes the 30-day implementation brief and a membership enrollment action.
+
+### Added
+- `POST /api/membership/checkout` creates a Stripe Checkout Session when `STRIPE_SECRET_KEY` and `STRIPE_MEMBERSHIP_PRICE_ID` are set, and otherwise returns an honest unconfigured state.
+
 ## 2026-12-24 — Concierge Intelligence and horizontal identity
 
 ### Changed

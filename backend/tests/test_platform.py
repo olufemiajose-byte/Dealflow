@@ -155,6 +155,28 @@ def test_application_qualification():
     assert qualify_application({"ownership_role": "Employee", "revenue_range": "5m_20m"}) == "nurture"
 
 
+def test_membership_checkout_unconfigured_is_honest():
+    from app.services.funnel import submit_application
+    from app.services.membership_checkout import UNCONFIGURED_MESSAGE, create_membership_checkout
+
+    email = f"checkout-{uuid.uuid4()}@example.com"
+    application = submit_application({
+        "full_name": "Jordan Lee",
+        "email": email,
+        "company": "Lee Advisory",
+        "industry": "advisory",
+        "ownership_role": "Owner",
+        "revenue_range": "5m_20m",
+        "employees": "18",
+        "objectives": "Protect collections",
+        "constraints": "Receivables slipped",
+    })
+    result = create_membership_checkout(application["id"], email)
+    assert result["configured"] is False
+    assert result["url"] is None
+    assert result["message"] == UNCONFIGURED_MESSAGE
+
+
 def test_cross_tenant_investigation_isolation(tenant):
     from app.services.investigation import get_investigation, run_investigation
 

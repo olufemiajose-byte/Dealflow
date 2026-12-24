@@ -10,7 +10,7 @@ export default function PublicChrome({
   current?: "diagnostic" | "briefing" | "apply" | "login";
 }) {
   return (
-    <div className="public-shell">
+    <div className="public-shell funnel-shell">
       <header className="public-top">
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
