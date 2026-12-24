@@ -1,0 +1,28 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const frontendRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("signed-in navigation keeps the chat workspace and adds membership spaces", () => {
+  const appSrc = fs.readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
+  const layoutSrc = fs.readFileSync(path.join(frontendRoot, "src/components/Layout.tsx"), "utf8");
+  assert.match(appSrc, /<Route path="\/" element=\{<AgentWorkspace \/>\} \/>/);
+  assert.match(appSrc, /path="\/work"/);
+  assert.match(appSrc, /path="\/connections"/);
+  assert.match(appSrc, /path="\/academy"/);
+  assert.match(appSrc, /path="\/network"/);
+  assert.match(appSrc, /path="\/membership"/);
+  assert.match(layoutSrc, /COO Workspace/);
+  assert.match(layoutSrc, /Connections/);
+});
+
+test("public funnel routes exist without requiring a session", () => {
+  const appSrc = fs.readFileSync(path.join(frontendRoot, "src/App.tsx"), "utf8");
+  assert.match(appSrc, /path="\/diagnostic"/);
+  assert.match(appSrc, /path="\/apply"/);
+  assert.match(appSrc, /path="\/webinar"/);
+  assert.match(appSrc, /path="\/for\/:industry"/);
+});

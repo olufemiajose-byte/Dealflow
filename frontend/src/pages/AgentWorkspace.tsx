@@ -40,6 +40,8 @@ export function AgentWorkspaceView({
   dash,
   config,
   billing,
+  finding,
+  dataMode,
   onRefresh,
 }: {
   orgName?: string;
@@ -47,6 +49,8 @@ export function AgentWorkspaceView({
   dash: DashboardSnapshot | null;
   config?: RuntimeConfig | null;
   billing?: BillingStatus | null;
+  finding?: any;
+  dataMode?: string;
   onRefresh: () => void;
 }) {
   const navigate = useNavigate();
@@ -84,6 +88,16 @@ export function AgentWorkspaceView({
 
   return (
     <div className="ws-shell">
+      {finding?.finding && (
+        <div className="ws-finding">
+          <div>
+            <span className="pill">{dataMode === "sample" ? "Sample workspace" : "Investigated finding"}</span>
+            <strong>{finding.finding}</strong>
+          </div>
+          <Link to="/work" className="ws-section-link">Open evidence</Link>
+        </div>
+      )}
+
       <header className="ws-topbar">
         <div className="ws-topbar-left">
           <h1 className="ws-title">COO Workspace</h1>
@@ -484,10 +498,16 @@ export default function AgentWorkspace() {
   const { flags, org, config } = useSession();
   const [dash, setDash] = useState<DashboardSnapshot | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const [finding, setFinding] = useState<any>(null);
+  const [dataMode, setDataMode] = useState<string>("live");
 
   const load = () => {
     api.get("/api/kpis/dashboard").then(setDash).catch(() => {});
     api.get("/api/billing/status").then(setBilling).catch(() => {});
+    api.get("/api/intelligence/home").then((home) => {
+      setFinding(home.finding);
+      setDataMode(home.data_mode || "live");
+    }).catch(() => {});
   };
 
   useEffect(load, []);
@@ -499,6 +519,8 @@ export default function AgentWorkspace() {
       dash={dash}
       config={config}
       billing={billing}
+      finding={finding}
+      dataMode={dataMode}
       onRefresh={load}
     />
   );

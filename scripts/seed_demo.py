@@ -191,7 +191,8 @@ def seed_one(demo: dict) -> None:
             (
                 org_id, title, demo["role"], stage, status, value, score, round(score / 100, 2),
                 "Call the seller back" if stale else "Advance to the next stage",
-                date.today() + timedelta(days=2), user_id, channel, prop_id, contact_id,
+                (date.today() - timedelta(days=1)) if stale else date.today() + timedelta(days=2),
+                user_id, channel, prop_id, contact_id,
                 (date.today() - timedelta(days=9)) if stale else date.today(),
             ),
         )

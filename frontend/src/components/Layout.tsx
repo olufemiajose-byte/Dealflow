@@ -20,6 +20,11 @@ const I = {
   documents: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6" />,
   settings: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
   menu: <path d="M3 6h18M3 12h18M3 18h18" />,
+  work: <path d="M9 11l3 3L22 4M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />,
+  connections: <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />,
+  academy: <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M4 19.5A2.5 2.5 0 0 0 6.5 22H20V2H6.5A2.5 2.5 0 0 0 4 4.5z" />,
+  network: <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8" />,
+  membership: <path d="M12 2l3 7h7l-5.5 4.5L18.5 21 12 16.8 5.5 21l2-7.5L2 9h7z" />,
 };
 
 function Icon({ d }: { d: React.ReactNode }) {
@@ -76,6 +81,7 @@ export default function Layout() {
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(getTheme());
   const isAgentHome = pathname === "/";
+  const hideFab = ["/", "/work", "/connections", "/academy", "/network", "/membership"].includes(pathname);
   const pickTheme = (t: string) => {
     applyTheme(t);
     setTheme(t);
@@ -104,10 +110,26 @@ export default function Layout() {
         </div>
 
         <div className="side-nav-scroll">
-          <div className="nav-pillar">Agent</div>
+          <div className="nav-pillar">Intelligence</div>
           <NavLink to="/" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)} end>
             <Icon d={I.agent} /> COO Workspace
           </NavLink>
+          <NavLink to="/work" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.work} /> Work
+          </NavLink>
+          <NavLink to="/connections" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.connections} /> Connections
+          </NavLink>
+          <NavLink to="/academy" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.academy} /> Academy
+          </NavLink>
+          <NavLink to="/network" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.network} /> Network
+          </NavLink>
+          <NavLink to="/membership" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
+            <Icon d={I.membership} /> Membership
+          </NavLink>
+          <div className="nav-pillar">Operations</div>
           <NavLink to="/dashboard" className={({ isActive }) => `nav-item${isActive ? " active" : ""}`} onClick={() => setNavOpen(false)}>
             <Icon d={I.dash} /> Dashboard
           </NavLink>
@@ -180,7 +202,7 @@ export default function Layout() {
         </main>
       </div>
 
-      {!isAgentHome && (
+      {!hideFab && (
         chatOpen ? (
           <Chat onClose={() => setChatOpen(false)} />
         ) : (

@@ -1,6 +1,6 @@
 # DealFlow
 
-The Operating System for Real Estate. Built for investors. Built for brokers. Built for agents. Built for wholesalers. Built for land. Built for multifamily. Built for property managers.
+An intelligent partner for established businesses, with a chat-first operating workspace, investigation-to-outcome work, connections, Academy, network, and membership. The existing real-estate operating modules remain available inside the signed-in workspace.
 
 One codebase. Ten roles. Five pillars (Select Markets, Marketing, Acquire, Sell, Manage), one pipeline, one AI. Onboarding configures the software that exists: it unlocks what each operator needs and hides what they do not.
 

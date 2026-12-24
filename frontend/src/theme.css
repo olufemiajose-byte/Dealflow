@@ -901,10 +901,10 @@ button.pill:hover { border-color: var(--emerald); color: var(--text); }
     z-index: 48;
     transform: translateX(100%);
     transition: transform 0.2s ease;
-    box-shadow: -12px 0 36px rgba(15, 23, 42, 0.24);
+    box-shadow: none;
   }
   .ws-body.rail-collapsed .ws-rail { display: flex; }
-  .ws-rail.mobile-open { transform: translateX(0); }
+  .ws-rail.mobile-open { transform: translateX(0); box-shadow: -12px 0 36px rgba(15, 23, 42, 0.24); }
   .ws-rail-backdrop {
     display: block;
     position: fixed;
@@ -915,6 +915,69 @@ button.pill:hover { border-color: var(--emerald); color: var(--text); }
   }
   .ws-starter-grid { grid-template-columns: 1fr; }
 }
+
+/* Platform spaces and public funnel */
+.ws-finding {
+  display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+  padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--bg-raised);
+}
+.ws-finding strong { display: block; margin-top: 6px; font-size: 13.5px; font-weight: 600; }
+.platform-block { margin-bottom: 28px; }
+.platform-block h2 { margin-bottom: 12px; }
+.platform-stack { display: flex; flex-direction: column; gap: 10px; }
+.platform-row {
+  display: flex; justify-content: space-between; gap: 16px; align-items: flex-start;
+  padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius);
+  background: var(--card);
+}
+.platform-row p { margin-top: 4px; color: var(--text-dim); font-size: 13.5px; }
+.platform-row-btn { width: 100%; text-align: left; box-shadow: none; }
+.platform-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.platform-detail {
+  margin-top: 12px; padding: 14px 16px; border: 1px solid var(--border);
+  border-radius: var(--radius); background: var(--bg-raised);
+}
+.public-shell { min-height: 100vh; background: var(--bg); color: var(--text); }
+.public-top {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  padding: 18px 6vw; border-bottom: 1px solid var(--border); background: var(--bg-raised);
+}
+.public-brand { font-weight: 800; font-size: 18px; color: var(--text); letter-spacing: -0.02em; }
+.public-brand span { color: var(--emerald-strong); }
+.public-nav { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.public-nav a { color: var(--text-dim); font-weight: 600; font-size: 13.5px; }
+.public-hero { padding: 10vh 6vw 6vh; max-width: 920px; }
+.public-kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-faint); font-weight: 700; }
+.public-hero h1, .public-form-wrap h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.08; letter-spacing: -0.03em; margin: 10px 0 14px; }
+.public-lead { color: var(--text-dim); font-size: 17px; line-height: 1.6; max-width: 640px; }
+.public-cta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 22px; }
+.public-btn { display: inline-flex; align-items: center; padding: 11px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border-strong); color: var(--text); font-weight: 600; }
+a.primary, .public-btn.primary {
+  background: linear-gradient(180deg, var(--emerald), var(--emerald-strong));
+  border-color: var(--emerald-strong);
+  color: var(--primary-fg);
+}
+.platform-row .pill { white-space: nowrap; }
+.main { padding-bottom: 88px; }
+.public-note { margin-top: 14px; color: var(--text-faint); font-size: 13px; }
+.public-section { padding: 4vh 6vw 6vh; max-width: 1100px; }
+.public-section h2 { font-size: 24px; margin-bottom: 16px; }
+.public-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+.public-grid article, .public-vertical { padding: 4px 0; }
+.public-grid p, .public-vertical p { color: var(--text-dim); margin-top: 6px; }
+.public-vertical { color: inherit; }
+.public-close { padding-bottom: 10vh; }
+.public-foot {
+  border-top: 1px solid var(--border); padding: 18px 6vw; color: var(--text-faint);
+  font-size: 12.5px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.public-form-wrap { max-width: 640px; }
+.public-form { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.public-result { margin-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+.public-points { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; color: var(--text-dim); }
+.public-steps { display: flex; gap: 10px; margin: 16px 0; }
+.public-steps span { font-size: 12px; color: var(--text-faint); font-weight: 700; }
+.public-steps span.on { color: var(--emerald-strong); }
 
 /* Responsive: mobile sidebar drawer */
 @media (max-width: 900px) {
