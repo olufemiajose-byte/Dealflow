@@ -13,7 +13,7 @@ export const funnelMedia = {
     id: "heroOverview",
     title: "Watch how DealFlow works in 3 minutes",
     duration: "3:00",
-    caption: "Faceless product walkthrough. Drop the video URL in funnelMedia.ts when the cut is ready.",
+    caption: "Faceless product walkthrough preview — click play to view chapters.",
     chapterBullets: [
       "See where cash and leads are leaking",
       "Watch DealFlow prepare the fix",
@@ -25,7 +25,7 @@ export const funnelMedia = {
       id: "leak",
       title: "Finding a $48K leak",
       duration: "1:40",
-      caption: "Faceless demo: unsold estimates sitting past follow-up.",
+      caption: "Faceless demo preview — click play to view chapters.",
       chapterBullets: [
         "The cash sitting in unsold estimates",
         "Why more ad spend is the wrong first move",
@@ -36,7 +36,7 @@ export const funnelMedia = {
       id: "alert",
       title: "Proactive daily alert",
       duration: "1:15",
-      caption: "Faceless demo: DealFlow reaches out when collections drop.",
+      caption: "Faceless demo preview — click play to view chapters.",
       chapterBullets: [
         "Morning check of cash collected",
         "A text when real money moved",
@@ -47,7 +47,7 @@ export const funnelMedia = {
       id: "approve",
       title: "Approving a real fix",
       duration: "1:25",
-      caption: "Faceless demo: the owner reviews scope, then says yes.",
+      caption: "Faceless demo preview — click play to view chapters.",
       chapterBullets: [
         "The proposed fix, in plain English",
         "What will and will not be touched",
@@ -59,7 +59,7 @@ export const funnelMedia = {
     id: "priceJustification",
     title: "Why $1,000/month is priced on leverage",
     duration: "2:10",
-    caption: "Faceless breakdown of the membership math. Drop the video URL in funnelMedia.ts when ready.",
+    caption: "Faceless price breakdown preview — click play to view chapters.",
     chapterBullets: [
       "What a senior hire costs before benefits",
       "What $12,000 a year actually buys",

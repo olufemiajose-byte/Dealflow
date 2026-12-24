@@ -72,7 +72,7 @@ export default function FunnelVideoSlot({
           <div className="video-modal-card">
             <p className="public-kicker">Faceless product walkthrough</p>
             <h3>{slot.title}</h3>
-            <p>Drop the video URL in <code>funnelMedia.ts</code> and this frame becomes a live player.</p>
+            <p>This is a preview. The chapters below show what the walkthrough covers.</p>
             <button type="button" className="primary public-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
         </div>
