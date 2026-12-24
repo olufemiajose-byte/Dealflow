@@ -159,7 +159,7 @@ test("Intelligence and Work surface proactive Heartbeat, triggers, and Prompt-11
   assert.match(workspace, /Proactive call brief|Escalation log/);
   assert.match(workSrc, /Proactivity/);
   assert.match(workSrc, /Evaluate triggers now/);
-  assert.match(workSrc, /Collections drop/);
+  assert.match(workSrc, /Real Event Triggers/);
   assert.match(workSrc, /Preview proactive call/);
   assert.match(workSrc, /Approve & execute/);
   assert.match(workSrc, /Defer to CSM/);
