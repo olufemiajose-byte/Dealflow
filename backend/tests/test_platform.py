@@ -144,6 +144,8 @@ def test_funnel_diagnostic_does_not_claim_private_access():
     })
     assert "does not access private systems" in result["disclaimer"].lower()
     assert "Private CRM records" in result["missing"]
+    assert result["opportunities"]
+    assert all(item.get("evidence") for item in result["opportunities"])
 
 
 def test_application_qualification():

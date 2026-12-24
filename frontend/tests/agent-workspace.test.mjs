@@ -95,6 +95,13 @@ test("AgentWorkspaceView renders chat-first Intelligence without KPI clutter", a
           impact_low: 180000,
           impact_high: 240000,
         },
+        pulse: {
+          active: true,
+          last_scan: "2026-12-24T09:00:00Z",
+          next_scan: "3:00 PM",
+          material_findings: 1,
+          trigger_source: "Overnight Diagnostic",
+        },
         dataMode: "sample",
         connections: [{ id: "c1", display_name: "Pipeline", status: "connected" }],
         onRefresh: () => {},
@@ -107,6 +114,7 @@ test("AgentWorkspaceView renders chat-first Intelligence without KPI clutter", a
   assert.match(html, /View evidence/);
   assert.match(html, /Ask DealFlow anything/);
   assert.match(html, /Inspect finding/);
+  assert.match(html, /Heartbeat active/);
   assert.match(html, /Run playbook/);
   assert.match(html, /Connectors &amp; agents/);
   assert.doesNotMatch(html, /ACTIVE PIPELINE|STALLED DECISIONS|TASKS DUE|NEW \(7D\)/);
@@ -123,6 +131,7 @@ test("App routes '/' to AgentWorkspace and keeps operating records reachable", (
   const connectionsSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Connections.tsx"), "utf8");
 
   assert.match(appSrc, /<Route path="\/" element=\{<AgentWorkspace \/>\} \/>/);
+  assert.match(appSrc, /path="\/intelligence"/);
   assert.match(appSrc, /<Route path="\/dashboard" element=\{<Dashboard \/>\} \/>/);
   assert.match(layoutSrc, /Intelligence/);
   assert.match(layoutSrc, /Work/);
@@ -137,7 +146,7 @@ test("App routes '/' to AgentWorkspace and keeps operating records reachable", (
   assert.match(layoutSrc, /app-header/);
   assert.doesNotMatch(workSrc, /Operating modules/);
   assert.doesNotMatch(workSrc, /to="\/pipeline"/);
-  assert.match(workSrc, /Autonomous Routines/);
+  assert.match(workSrc, /Scheduled Heartbeat/);
   assert.match(workSrc, /Execution history/);
   assert.match(connectionsSrc, /Import CSV \/ Snapshot/);
   assert.match(connectionsSrc, /Connect/);

@@ -26,6 +26,11 @@ DEFAULTS = [
         "schedule": "daily 07:30",
     },
     {
+        "routine_key": "midday_execution",
+        "title": "Midday execution review",
+        "schedule": "daily 12:30",
+    },
+    {
         "routine_key": "weekly_strategy",
         "title": "Weekly strategy review",
         "schedule": "Mondays 08:00",
@@ -141,15 +146,20 @@ def run_routine(org_id: str, user_id: str | None, routine_key: str, force: bool 
         )
         return {"routine": routine_key, **result}
 
+    previous = routine.get("last_result") or {}
     investigation = run_investigation(
         org_id, user_id, prompt=routine["title"], trigger=f"routine:{routine_key}",
     )
     channels = _channel_status(org_id)
     delivered = ["in_app"]
     blocked = [name for name, meta in channels.items() if name != "in_app" and meta["status"] != "connected"]
+    finding = investigation.get("finding")
+    stayed_quiet = bool(previous.get("finding") and previous.get("finding") == finding and not force)
     result = {
         "investigation_id": str(investigation["id"]),
-        "finding": investigation.get("finding"),
+        "finding": finding,
+        "outcome": "No material change — stayed quiet" if stayed_quiet else "Surfaced 1 finding",
+        "stayed_quiet": stayed_quiet,
         "delivered": delivered,
         "blocked_channels": blocked,
         "channel_status": channels,

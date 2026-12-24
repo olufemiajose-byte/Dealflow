@@ -1,21 +1,78 @@
 // Public front door. Black editorial membership page with a live-looking
 // preview of the chat-first Intelligence workspace.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, setToken } from "../api";
-import { useSession } from "../store";
 import BrandMark from "../components/BrandMark";
+import ProviderLogo from "../components/ProviderLogo";
 import Waveform from "../components/Waveform";
 
-const VERTICALS = [
-  { slug: "roofing", label: "Roofing", line: "Investigate where estimates and job profit are lost." },
-  { slug: "real-estate", label: "Real estate", line: "Find viable opportunities already inside the company." },
-  { slug: "agency", label: "Agencies", line: "Revenue grows, but profit does not." },
-  { slug: "professional-services", label: "Professional services", line: "Know what needs attention before the day starts." },
+const DEMOS = [
+  {
+    id: "roofing",
+    label: "Roofing",
+    objective: "Protect job profit on open estimates before adding more lead spend.",
+    intelligence: "Public site reviewed. Sample CRM snapshot labeled. No live ads or accounting access claimed.",
+    explanations: [
+      { status: "supported", text: "Unsold proposals stalled after estimate delivery." },
+      { status: "rejected", text: "The constraint is only more traffic." },
+      { status: "unknown", text: "Crew capacity cannot be confirmed without job-cost records." },
+    ],
+    intervention: "Prepare a follow-up sequence for unsold estimates and a job-profit review.",
+    approval: "Owner approval is required before any outbound follow-up is sent.",
+  },
+  {
+    id: "agency",
+    label: "Agency",
+    objective: "Find why revenue grew while profit stayed flat.",
+    intelligence: "Public offer reviewed. Sample finance snapshot labeled. Private retainers are not accessed.",
+    explanations: [
+      { status: "supported", text: "Scope creep and utilization explain the margin gap." },
+      { status: "rejected", text: "The issue is only a weaker close rate." },
+      { status: "unknown", text: "True contribution margin needs authorized accounting data." },
+    ],
+    intervention: "Prepare a client-margin review and a scoped change-order checklist.",
+    approval: "Owner approval is required before any client communication is drafted for send.",
+  },
+  {
+    id: "real-estate",
+    label: "Real Estate / Land Investing",
+    objective: "Find viable opportunities already inside the company.",
+    intelligence: "Public listings reviewed. Sample pipeline snapshot labeled. No private seller files claimed.",
+    explanations: [
+      { status: "supported", text: "Idle opportunities lack a dated next action." },
+      { status: "rejected", text: "The only path is buying more lists." },
+      { status: "unknown", text: "Hold-period profit needs authorized finance records." },
+    ],
+    intervention: "Prepare a next-action sweep on stalled opportunities.",
+    approval: "Owner approval is required before any pipeline write is executed.",
+  },
+  {
+    id: "professional-services",
+    label: "Professional Services",
+    objective: "Know what needs attention before the day starts.",
+    intelligence: "Public site reviewed. Sample collections snapshot labeled. Private CRM access is not claimed.",
+    explanations: [
+      { status: "supported", text: "Collections slipped while acquisition spend stayed stable." },
+      { status: "rejected", text: "Sales conversion deteriorated." },
+      { status: "unknown", text: "Delivery capacity needs authorized utilization data." },
+    ],
+    intervention: "Prepare a collections follow-up and a morning constraint brief.",
+    approval: "Owner approval is required before any collections outreach is sent.",
+  },
+] as const;
+
+const LOGOS = ["stripe", "hubspot", "gohighlevel", "meta_ads", "google_ads", "quickbooks", "slack", "gmail", "salesforce", "xero"] as const;
+
+const FAQS = [
+  ["What does the public diagnostic access?", "Only the information you submit and any public page that can be fetched. Private CRM, finance, and advertising systems are never claimed."],
+  ["Is the $1,000 membership a software seat?", "No. It is a private operating membership with a named CSM, Academy, and a private network."],
+  ["Are the industry demos live member results?", "No. They are labeled simulations so an owner can see the investigation loop without invented outcomes."],
+  ["Who is admission for?", "Established owners with operating maturity and a fit for done-with-you implementation. There is no fake scarcity."],
 ];
 
-function WorkspacePreview() {
-  const [open, setOpen] = useState(false);
+function WorkspacePreview({ demoId }: { demoId: string }) {
+  const demo = useMemo(() => DEMOS.find((d) => d.id === demoId) || DEMOS[0], [demoId]);
+  const [open, setOpen] = useState(true);
   const [draft, setDraft] = useState("");
   const [sent, setSent] = useState("");
 
@@ -30,19 +87,23 @@ function WorkspacePreview() {
         </nav>
       </div>
       <div className="preview-body">
+        <p className="preview-sim">Simulation · {demo.label}</p>
         <Waveform />
         <h2 className="preview-greeting">Good morning.</h2>
         <article className="intel-finding">
-          <p className="intel-finding-text">
-            Collections fell while ad spend stayed stable. Mobile qualified applications dropped after a funnel release.
-          </p>
+          <p className="preview-objective"><strong>Objective.</strong> {demo.objective}</p>
+          <p className="intel-finding-text">{demo.intelligence}</p>
           <button type="button" className="ghost small intel-disclose" onClick={() => setOpen((v) => !v)}>
             {open ? "Hide evidence" : "View evidence"}
           </button>
           {open && (
             <div className="intel-evidence">
-              <p><span className="pill dim">supported</span> Mobile form drop-off after the funnel release.</p>
-              <p><span className="pill dim">rejected</span> Sales conversion deteriorated.</p>
+              <p className="preview-label">Competing explanations</p>
+              {demo.explanations.map((item) => (
+                <p key={item.text}><span className="pill dim">{item.status}</span> {item.text}</p>
+              ))}
+              <p><strong>Prepared intervention.</strong> {demo.intervention}</p>
+              <p><strong>Approval gate.</strong> {demo.approval}</p>
               <p className="intel-impact">Preview only. Sample workspace, not a live company.</p>
             </div>
           )}
@@ -75,31 +136,7 @@ function WorkspacePreview() {
 }
 
 export default function Landing() {
-  const { refresh, config } = useSession();
-  const [authOpen, setAuthOpen] = useState<null | "signup" | "login">(null);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [fullName, setFullName] = useState("");
-  const [orgName, setOrgName] = useState("");
-  const [err, setErr] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setErr("");
-    setBusy(true);
-    try {
-      const res =
-        authOpen === "signup"
-          ? await api.post("/api/auth/signup", { email, password, full_name: fullName, org_name: orgName || undefined })
-          : await api.post("/api/auth/login", { email, password });
-      setToken(res.token);
-      await refresh();
-    } catch (e: any) {
-      setErr(e.message);
-    }
-    setBusy(false);
-  }
+  const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("professional-services");
 
   return (
     <div className="public-shell">
@@ -107,10 +144,9 @@ export default function Landing() {
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
           <Link to="/diagnostic">Diagnostic</Link>
-          <Link to="/webinar">Briefing</Link>
+          <Link to="/briefing">Briefing</Link>
           <Link to="/apply">Apply</Link>
-          <button className="ghost" onClick={() => setAuthOpen("login")}>Sign in</button>
-          <button className="primary" onClick={() => setAuthOpen("signup")}>Open workspace</button>
+          <Link to="/login">Member access</Link>
         </nav>
       </header>
 
@@ -127,14 +163,30 @@ export default function Landing() {
             <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
             <Link to="/apply" className="public-btn">Apply for membership</Link>
           </div>
-          <p className="public-note">Flagship membership is $1,000 per month. No invented results, testimonials, or scarcity.</p>
+          <p className="public-note">Flagship membership is $1,000 per month. No invented results or scarcity.</p>
         </div>
-        <WorkspacePreview />
+        <div>
+          <div className="industry-switcher" role="tablist" aria-label="Industry Demo Switcher">
+            {DEMOS.map((demo) => (
+              <button
+                key={demo.id}
+                type="button"
+                role="tab"
+                aria-selected={demoId === demo.id}
+                className={`suggest-pill${demoId === demo.id ? " on" : ""}`}
+                onClick={() => setDemoId(demo.id)}
+              >
+                {demo.label}
+              </button>
+            ))}
+          </div>
+          <WorkspacePreview demoId={demoId} />
+        </div>
       </section>
 
       <section className="public-section">
-        <h2>What the membership is for</h2>
-        <div className="public-grid">
+        <h2>The 4 Pillars</h2>
+        <div className="public-pillars">
           {[
             ["Understand", "Persistent company memory, connected systems, and investigations that test competing explanations."],
             ["Implement", "Prepared interventions, approval-gated execution, verification, and outcome measurement."],
@@ -150,23 +202,62 @@ export default function Landing() {
       </section>
 
       <section className="public-section">
-        <h2>Industry entry points</h2>
-        <div className="public-grid">
-          {VERTICALS.map((v) => (
-            <Link key={v.slug} to={`/for/${v.slug}`} className="public-vertical">
-              <h3>{v.label}</h3>
-              <p>{v.line}</p>
-            </Link>
+        <h2>Proactive intelligence and autonomous execution</h2>
+        <ol className="public-loop">
+          <li><strong>Investigate.</strong> Competing explanations are tested against authorized records.</li>
+          <li><strong>Prepare.</strong> An intervention is drafted with scope, consequences, and missing data.</li>
+          <li><strong>Approve.</strong> Consequential writes wait for the owner.</li>
+          <li><strong>Verify.</strong> Heartbeat routines check whether the constraint moved.</li>
+        </ol>
+      </section>
+
+      <section className="public-section">
+        <h2>Integration ecosystem</h2>
+        <p className="public-lead">Authorize the systems you already run. Authentication is never simulated.</p>
+        <div className="integration-strip">
+          {LOGOS.map((id) => (
+            <span key={id} className="integration-logo">
+              <ProviderLogo provider={id} badge />
+            </span>
+          ))}
+        </div>
+      </section>
+
+      <section className="public-section public-split">
+        <article>
+          <h2>Done-with-you onboarding</h2>
+          <p>A named CSM runs Day 1–30 discovery, connection, first investigation, and the first approval-gated intervention.</p>
+        </article>
+        <article>
+          <h2>Academy and private network</h2>
+          <p>Playbooks run on the member’s business. Introductions require mutual consent and verified operating context.</p>
+        </article>
+      </section>
+
+      <section className="public-section public-pricing">
+        <h2>Membership pricing</h2>
+        <p className="pricing-amount">$1,000 <span>per month</span></p>
+        <p className="public-lead">Private membership for established owners. Includes the Intelligence workspace, Work, Connections, Academy, Network, and a named CSM.</p>
+      </section>
+
+      <section className="public-section">
+        <h2>Frequently asked questions</h2>
+        <div className="public-faq">
+          {FAQS.map(([q, a]) => (
+            <details key={q}>
+              <summary>{q}</summary>
+              <p>{a}</p>
+            </details>
           ))}
         </div>
       </section>
 
       <section className="public-section public-close">
-        <h2>Start with a public diagnostic or an application.</h2>
+        <h2>Apply for private membership.</h2>
         <p>Private CRM, finance, and advertising data are never claimed without authorization.</p>
         <div className="public-cta">
-          <Link to="/apply" className="primary public-btn">Apply</Link>
-          <Link to="/webinar" className="public-btn">Register for the briefing</Link>
+          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
+          <Link to="/briefing" className="public-btn">Open the briefing</Link>
         </div>
       </section>
 
@@ -174,36 +265,6 @@ export default function Landing() {
         <span>DealFlow. Understand the business. Identify what needs improvement. Implement the work.</span>
         <span>Membership admission is selective. Outcomes are published only when verified and consented.</span>
       </footer>
-
-      {authOpen && (
-        <div className="modal-scrim" onClick={() => setAuthOpen(null)}>
-          <form className="modal" style={{ width: 420 }} onClick={(e) => e.stopPropagation()} onSubmit={submit}>
-            <h2 style={{ marginBottom: 6 }}>{authOpen === "signup" ? "Open a workspace" : "Welcome back"}</h2>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
-              {authOpen === "signup" && (
-                <>
-                  <div><label>Full name</label><input value={fullName} onChange={(e) => setFullName(e.target.value)} required maxLength={120} autoFocus /></div>
-                  <div><label>Business name (optional)</label><input value={orgName} onChange={(e) => setOrgName(e.target.value)} maxLength={120} /></div>
-                </>
-              )}
-              <div><label>Email</label><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
-              <div><label>Password</label><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /></div>
-              {err && <div style={{ color: "var(--red)", fontSize: 13 }}>{err}</div>}
-              <button className="primary" disabled={busy} type="submit">
-                {authOpen === "signup" ? "Start the interview" : "Sign in"}
-              </button>
-              {config.auth_mode === "supabase" && (
-                <div style={{ fontSize: 12.5, color: "var(--text-dim)", textAlign: "center" }}>
-                  This deployment signs in through Supabase Auth, including Google.
-                </div>
-              )}
-              <button type="button" className="ghost small" onClick={() => setAuthOpen(authOpen === "signup" ? "login" : "signup")}>
-                {authOpen === "signup" ? "Already a member? Sign in" : "Need a workspace? Create one"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }

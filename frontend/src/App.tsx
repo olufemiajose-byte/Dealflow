@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { useSession } from "./store";
 import Layout from "./components/Layout";
 import Landing from "./pages/Landing";
+import Login from "./pages/Login";
 import Vertical from "./pages/Vertical";
 import Diagnostic from "./pages/Diagnostic";
 import Apply from "./pages/Apply";
@@ -37,10 +38,18 @@ export default function App() {
     return (
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/for/:industry" element={<Vertical />} />
         <Route path="/diagnostic" element={<Diagnostic />} />
         <Route path="/apply" element={<Apply />} />
         <Route path="/webinar" element={<Webinar />} />
+        <Route path="/briefing" element={<Webinar />} />
+        <Route path="/intelligence" element={<Navigate to="/login" replace />} />
+        <Route path="/work" element={<Navigate to="/login" replace />} />
+        <Route path="/connections" element={<Navigate to="/login" replace />} />
+        <Route path="/academy" element={<Navigate to="/login" replace />} />
+        <Route path="/network" element={<Navigate to="/login" replace />} />
+        <Route path="/membership" element={<Navigate to="/login" replace />} />
         <Route path="*" element={<Landing />} />
       </Routes>
     );
@@ -58,6 +67,7 @@ export default function App() {
       <Route path="/reveal" element={<Reveal />} />
       <Route element={<Layout />}>
         <Route path="/" element={<AgentWorkspace />} />
+        <Route path="/intelligence" element={<AgentWorkspace />} />
         <Route path="/work" element={<Work />} />
         <Route path="/connections" element={<Connections />} />
         <Route path="/academy" element={<Academy />} />
@@ -75,7 +85,7 @@ export default function App() {
         <Route path="/manage" element={<Manage />} />
         <Route path="/markets" element={<Markets />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="*" element={<Navigate to="/" />} />
+        <Route path="*" element={<Navigate to="/intelligence" />} />
       </Route>
     </Routes>
   );

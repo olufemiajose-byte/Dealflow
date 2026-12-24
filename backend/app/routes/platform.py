@@ -19,7 +19,11 @@ from ..services.membership import (
     decide_introduction, ensure_membership, network_snapshot, prepare_csm_agenda,
     request_introduction, save_company_profile, toggle_onboarding_step, toggle_rsvp,
 )
-from ..services.routines import list_routines, run_routine, update_routine
+from ..services.proactivity import (
+    decide_escalation, evaluate_triggers, preview_brief, snapshot as proactivity_snapshot,
+    update_settings, update_trigger,
+)
+from ..services.routines import ensure_routines, list_routines, run_routine, update_routine
 from ..services.routing import route_capability
 from ..services.threads import create_thread, get_thread, list_threads, save_attachment
 from ..services.website import analyze_url
@@ -60,6 +64,23 @@ class CsvIn(BaseModel):
 
 class AdapterIn(BaseModel):
     adapter: str
+
+
+class ProactivitySettingsIn(BaseModel):
+    materiality_sms: float | None = None
+    materiality_voice: float | None = None
+    quiet_hours_start: int | None = None
+    quiet_hours_end: int | None = None
+    timezone: str | None = None
+    consent: dict | None = None
+
+
+class TriggerPatch(BaseModel):
+    enabled: bool | None = None
+
+
+class EscalationDecisionIn(BaseModel):
+    decision: str
 
 
 class RoutinePatch(BaseModel):
@@ -125,12 +146,24 @@ def intelligence_home(user: CurrentUser = Depends(get_current_user)):
         finding = run_investigation(user.org_id, user.id, prompt="binding constraint", trigger="home")
     else:
         finding = get_investigation(user.org_id, str(finding["id"]))
+    heartbeat = next((row for row in ensure_routines(user.org_id) if row["routine_key"] == "heartbeat"), None)
+    if heartbeat and not heartbeat.get("last_run_at"):
+        run_routine(user.org_id, user.id, "heartbeat", force=True)
+    snap = proactivity_snapshot(user.org_id)
+    if not snap.get("escalations"):
+        evaluate_triggers(user.org_id, user.id, force=True)
+        snap = proactivity_snapshot(user.org_id)
+        finding = latest_finding(user.org_id) or finding
+        if finding and finding.get("id"):
+            finding = get_investigation(user.org_id, str(finding["id"])) or finding
     return {
         "data_mode": workspace_data_mode(user.org_id),
         "finding": finding,
         "facts": facts,
         "connections": list_engine_connections(user.org_id),
         "threads": list_threads(user.org_id, user.id),
+        "pulse": snap["pulse"],
+        "proactivity": snap,
     }
 
 
@@ -221,6 +254,37 @@ def routine_patch(routine_key: str, body: RoutinePatch, user: CurrentUser = Depe
 @router.post("/work/routines/{routine_key}/run")
 def routine_run(routine_key: str, user: CurrentUser = Depends(get_current_user)):
     return run_routine(user.org_id, user.id, routine_key, force=True)
+
+
+@router.get("/proactivity")
+def proactivity(user: CurrentUser = Depends(get_current_user)):
+    return proactivity_snapshot(user.org_id)
+
+
+@router.patch("/proactivity/settings")
+def proactivity_settings(body: ProactivitySettingsIn, user: CurrentUser = Depends(get_current_user)):
+    update_settings(user.org_id, body.model_dump())
+    return proactivity_snapshot(user.org_id)
+
+
+@router.patch("/proactivity/triggers/{trigger_key}")
+def proactivity_trigger(trigger_key: str, body: TriggerPatch, user: CurrentUser = Depends(get_current_user)):
+    return update_trigger(user.org_id, trigger_key, body.model_dump())
+
+
+@router.post("/proactivity/evaluate")
+def proactivity_evaluate(user: CurrentUser = Depends(get_current_user)):
+    return evaluate_triggers(user.org_id, user.id, force=True)
+
+
+@router.post("/proactivity/brief")
+def proactivity_brief(user: CurrentUser = Depends(get_current_user)):
+    return preview_brief(user.org_id, user.id)
+
+
+@router.post("/proactivity/escalations/{escalation_id}/decide")
+def proactivity_decide(escalation_id: str, body: EscalationDecisionIn, user: CurrentUser = Depends(get_current_user)):
+    return decide_escalation(user.org_id, user.id, escalation_id, body.decision)
 
 
 @router.get("/connections")

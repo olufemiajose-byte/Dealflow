@@ -1,6 +1,6 @@
 // Concierge Intelligence home: waveform, greeting, one finding, floating composer.
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../store";
 import Chat, { ExternalPrompt } from "../components/Chat";
@@ -37,6 +37,9 @@ export function AgentWorkspaceView({
   executions,
   csmName,
   onRefresh,
+  initialThreadId,
+  pulse,
+  proactivity,
 }: {
   orgName?: string;
   roleLabel?: string;
@@ -50,10 +53,13 @@ export function AgentWorkspaceView({
   executions?: Array<{ id?: string; status?: string; verification_notes?: string; verified?: boolean }>;
   csmName?: string;
   onRefresh: () => void;
+  initialThreadId?: string | null;
+  pulse?: any;
+  proactivity?: any;
 }) {
   const navigate = useNavigate();
   const [evidenceOpen, setEvidenceOpen] = useState(false);
-  const [threadOpen, setThreadOpen] = useState(false);
+  const [threadOpen, setThreadOpen] = useState(Boolean(initialThreadId));
   const [draft, setDraft] = useState("");
   const [voiceNote, setVoiceNote] = useState("");
   const [externalPrompt, setExternalPrompt] = useState<ExternalPrompt | null>(null);
@@ -61,6 +67,8 @@ export function AgentWorkspaceView({
   const [attachNote, setAttachNote] = useState("");
   const [memoryOpen, setMemoryOpen] = useState(false);
   const [memory, setMemory] = useState<any>(null);
+  const [pulseOpen, setPulseOpen] = useState(false);
+  const [briefOpen, setBriefOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const first = (userName || "").split(" ")[0];
   const greeting = `${greetingForHour(new Date().getHours())}${first ? `, ${first}` : ""}.`;
@@ -103,10 +111,19 @@ export function AgentWorkspaceView({
       {!threadOpen && (
         <section className="concierge" aria-label="Intelligence home">
           <Waveform />
+          <button type="button" className="heartbeat-pulse" onClick={() => setPulseOpen(true)}>
+            Heartbeat active · Last scan {pulse?.last_scan ? new Date(pulse.last_scan).toLocaleString() : "pending"} · Next {pulse?.next_scan || "3:00 PM"} · {pulse?.material_findings || 0} material finding{(pulse?.material_findings || 0) === 1 ? "" : "s"}
+          </button>
           <h1 className="concierge-greeting">{greeting}</h1>
           {finding?.finding ? (
             <article className="concierge-finding">
               {dataMode === "sample" && <p className="concierge-sample">Sample workspace</p>}
+              <p className="proactive-why">
+                Surfaced by {pulse?.trigger_source || "Overnight Diagnostic"}
+                {(finding.impact_low != null || finding.impact_high != null) && (
+                  <> · Threshold crossed (${Number(finding.impact_low || 0).toLocaleString()}–${Number(finding.impact_high || 0).toLocaleString()}/mo impact)</>
+                )}
+              </p>
               <p>{finding.finding}</p>
               <button
                 type="button"
@@ -132,6 +149,17 @@ export function AgentWorkspaceView({
                   {(executions || []).slice(0, 3).map((ex, i) => (
                     <p key={ex.id || i}>{ex.status}: {ex.verification_notes || "Verification pending."}</p>
                   ))}
+                  <button type="button" className="ghost small" onClick={() => setBriefOpen((v) => !v)}>
+                    {briefOpen ? "Hide proactive call brief" : "Proactive call brief"}
+                  </button>
+                  {briefOpen && (
+                    <div className="proactive-brief">
+                      <p className="preview-label">Escalation log</p>
+                      <p>{(proactivity?.escalations || [])[0]?.brief?.opening || "DealFlow prepared a Prompt-11 brief for this finding."}</p>
+                      <p>{(proactivity?.escalations || [])[0]?.brief?.why_it_matters}</p>
+                      <p>{(proactivity?.escalations || [])[0]?.brief?.approval_request?.scope}</p>
+                    </div>
+                  )}
                 </div>
               )}
             </article>
@@ -204,6 +232,29 @@ export function AgentWorkspaceView({
               </div>
             )}
           </form>
+          {pulseOpen && (
+            <div className="drawer-backdrop" onClick={() => setPulseOpen(false)}>
+              <aside className="connect-drawer" onClick={(e) => e.stopPropagation()} aria-label="Proactive Briefings and Escalations">
+                <div className="page-head">
+                  <h2>Proactive Briefings & Escalations</h2>
+                  <button className="ghost small" onClick={() => setPulseOpen(false)}>Close</button>
+                </div>
+                <p className="page-sub">Heartbeat stays quiet unless a material threshold is crossed.</p>
+                {(proactivity?.escalations || []).length === 0 && <p>No proactive escalation is open. Evaluate triggers from Work.</p>}
+                {(proactivity?.escalations || []).slice(0, 5).map((esc: any) => (
+                  <div key={esc.id} className="platform-row">
+                    <div>
+                      <strong>{esc.status}</strong>
+                      <p>{esc.finding}</p>
+                      <p className="page-sub">{esc.brief?.opening}</p>
+                    </div>
+                  </div>
+                ))}
+                <a className="public-btn" href="/work">Open Work proactivity</a>
+              </aside>
+            </div>
+          )}
+
           {memoryOpen && (
             <div className="drawer-backdrop" onClick={() => setMemoryOpen(false)}>
               <aside className="connect-drawer" onClick={(e) => e.stopPropagation()}>
@@ -256,6 +307,7 @@ export function AgentWorkspaceView({
           roleLabel={roleLabel}
           externalPrompt={externalPrompt}
           onExternalPromptHandled={() => setExternalPrompt(null)}
+          initialThreadId={initialThreadId}
         />
       </section>
     </div>
@@ -264,6 +316,8 @@ export function AgentWorkspaceView({
 
 export default function AgentWorkspace() {
   const { flags, org, config, user } = useSession();
+  const [params] = useSearchParams();
+  const initialThreadId = params.get("thread");
   const [dash, setDash] = useState<DashboardSnapshot | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const [finding, setFinding] = useState<any>(null);
@@ -271,6 +325,8 @@ export default function AgentWorkspace() {
   const [connections, setConnections] = useState<any[]>([]);
   const [executions, setExecutions] = useState<any[]>([]);
   const [csmName, setCsmName] = useState<string>("");
+  const [pulse, setPulse] = useState<any>(null);
+  const [proactivity, setProactivity] = useState<any>(null);
 
   const load = () => {
     api.get("/api/kpis/dashboard").then(setDash).catch(() => {});
@@ -279,6 +335,8 @@ export default function AgentWorkspace() {
       setFinding(home.finding);
       setDataMode(home.data_mode || "live");
       setConnections(home.connections || []);
+      setPulse(home.pulse || home.proactivity?.pulse || null);
+      setProactivity(home.proactivity || null);
     }).catch(() => {});
     api.get("/api/work").then((work) => setExecutions(work.executions || [])).catch(() => {});
     api.get("/api/membership").then((m) => setCsmName(m.csm?.csm_name || "")).catch(() => {});
@@ -300,6 +358,9 @@ export default function AgentWorkspace() {
       executions={executions}
       csmName={csmName}
       onRefresh={load}
+      initialThreadId={initialThreadId}
+      pulse={pulse}
+      proactivity={proactivity}
     />
   );
 }

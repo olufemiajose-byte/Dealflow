@@ -270,7 +270,7 @@ def test_autonomous_routines_persist_and_run(tenant):
 
     rows = ensure_routines(tenant["org"])
     keys = {r["routine_key"] for r in rows}
-    assert {"overnight_diagnostic", "heartbeat", "morning_briefing", "weekly_strategy"} <= keys
+    assert {"overnight_diagnostic", "heartbeat", "morning_briefing", "midday_execution", "weekly_strategy"} <= keys
     heartbeat = next(r for r in rows if r["routine_key"] == "heartbeat")
     assert "09:00" in heartbeat["schedule"] and "15:00" in heartbeat["schedule"]
     updated = update_routine(tenant["org"], "heartbeat", {"enabled": False, "quiet_hours_start": 22})

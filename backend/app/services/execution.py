@@ -167,6 +167,7 @@ def list_work(org_id: str) -> dict:
     if workspace_data_mode(org_id) == "sample":
         investigations = [row for row in investigations if row.get("data_mode") == "sample" or row.get("binding_constraint") == "mobile_funnel_dropoff"]
     from .routines import ensure_routines
+    from .proactivity import snapshot as proactivity_snapshot
     return {
         "investigations": investigations,
         "approvals": q_safe("select * from approvals where org_id = %s order by created_at desc limit 30", org_id),
@@ -174,6 +175,7 @@ def list_work(org_id: str) -> dict:
         "outcomes": q_safe("select * from outcomes where org_id = %s order by measured_at desc limit 30", org_id),
         "audit": q_safe("select * from audit_events where org_id = %s order by created_at desc limit 40", org_id),
         "routines": ensure_routines(org_id),
+        "proactivity": proactivity_snapshot(org_id),
     }
 
 

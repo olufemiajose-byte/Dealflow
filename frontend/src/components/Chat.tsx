@@ -37,6 +37,7 @@ interface ChatProps {
   externalPrompt?: ExternalPrompt | null;
   onExternalPromptHandled?: () => void;
   hideWelcome?: boolean;
+  initialThreadId?: string | null;
 }
 
 const STARTER_ICONS: Record<string, React.ReactNode> = {
@@ -103,6 +104,7 @@ export default function Chat({
   externalPrompt,
   onExternalPromptHandled,
   hideWelcome = false,
+  initialThreadId = null,
 }: ChatProps) {
   const session = useSession();
   const toast = session?.toast || (() => {});
@@ -129,6 +131,18 @@ export default function Chat({
   useEffect(() => {
     api.get("/api/intelligence/threads").then((res) => setThreads(res.threads || [])).catch(() => {});
   }, [scopeKey]);
+
+  useEffect(() => {
+    if (!initialThreadId) return;
+    api.get(`/api/intelligence/threads/${initialThreadId}`).then((thread) => {
+      const next = (thread.messages || []).map((m: any) => ({
+        role: m.role,
+        content: m.content,
+        provenance: m.provenance,
+      }));
+      if (next.length) setMsgs("coo", () => next);
+    }).catch(() => {});
+  }, [initialThreadId]);
 
   useEffect(() => {
     setHistories(getCachedChatHistories(scopeKey));

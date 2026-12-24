@@ -58,11 +58,15 @@ def test_public_funnel_and_auth_platform(client):
     })
     assert apply.status_code == 200
     assert apply.json()["qualification"] == "qualified"
+    assert apply.json()["brief"]["title"]
+    assert apply.json()["brief"]["first_30_days"]
 
     headers = _signup(client)
     home = client.get("/api/intelligence/home", headers=headers)
     assert home.status_code == 200
     assert home.json()["finding"]
+    assert home.json()["pulse"]["active"] is True
+    assert home.json()["proactivity"]["triggers"]
 
     connections = client.get("/api/connections", headers=headers)
     assert connections.status_code == 200

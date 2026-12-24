@@ -79,6 +79,24 @@ def run_diagnostic(payload: dict) -> dict:
         {"kind": "hypothesis", "text": "The highest-leverage issue may already sit inside follow-up, conversion, or collections rather than more traffic."},
         {"kind": "hypothesis", "text": "Without authorized system access, private performance cannot be confirmed."},
     ]
+    public_evidence = [item["text"] for item in observations if item.get("kind") == "verified_public"][:4]
+    if not public_evidence:
+        public_evidence = ["No public page was inspected. These opportunities remain hypotheses."]
+    opportunities = [
+        {
+            "title": "Investigate the stated objective before adding spend",
+            "summary": (payload.get("objectives") or promise),
+            "evidence": public_evidence,
+        },
+        {
+            "title": "Separate the top constraint from unconfirmed private performance",
+            "summary": (payload.get("challenges") or "The binding constraint cannot be confirmed without authorized systems."),
+            "evidence": [
+                "Private CRM, finance, and advertising data were not accessed.",
+                "A membership workspace can investigate this after authorization.",
+            ],
+        },
+    ]
     row = q1(
         """
         insert into funnel_diagnostics (website, industry, revenue_range, employees, objectives, challenges, observations, hypotheses, missing)
@@ -96,6 +114,7 @@ def run_diagnostic(payload: dict) -> dict:
         "observations": observations,
         "hypotheses": hypotheses,
         "missing": missing,
+        "opportunities": opportunities,
         "disclaimer": "This diagnostic uses only the information you submitted and any public page that could be fetched. It does not access private systems.",
         "next_step": "Qualified owners can apply for membership or register for the briefing.",
         "analyzer": page,
@@ -143,6 +162,19 @@ def submit_application(payload: dict) -> dict:
         "qualification": qualification,
         "route": route,
         "message": "Application received. DealFlow will follow up using the contact you provided. No outcome is promised at this stage.",
+        "brief": {
+            "title": f"Implementation brief for {payload['company']}",
+            "qualification": qualification,
+            "objective": payload.get("objectives") or "Identify the binding operating constraint.",
+            "constraint": payload.get("constraints") or "To be confirmed during discovery.",
+            "first_30_days": [
+                "Day 1: named CSM introduction and workspace discovery",
+                "Day 7: authorize the first systems or import a labeled snapshot",
+                "Day 14: first investigation with competing explanations",
+                "Day 30: approval-gated intervention and a measured outcome",
+            ],
+            "note": "This brief is a planning preview. No outcome is promised at admission.",
+        },
     }
 
 

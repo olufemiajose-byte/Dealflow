@@ -1,35 +1,82 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
-import BrandMark from "../components/BrandMark";
+import PublicChrome from "../components/PublicChrome";
 
 const STEPS = ["Identity", "Company", "Fit"];
+const DRAFT_KEY = "dealflow-apply-draft";
+
+type ApplyForm = {
+  full_name: string; email: string; company: string; website: string; industry: string;
+  ownership_role: string; revenue_range: string; employees: string;
+  objectives: string; constraints: string; systems: string; attribution: string;
+};
+
+const EMPTY: ApplyForm = {
+  full_name: "", email: "", company: "", website: "", industry: "professional-services",
+  ownership_role: "Owner", revenue_range: "1m_5m", employees: "",
+  objectives: "", constraints: "", systems: "", attribution: "",
+};
+
+function loadDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return { step: 0, form: EMPTY };
+    const parsed = JSON.parse(raw);
+    return { step: parsed.step || 0, form: { ...EMPTY, ...(parsed.form || {}) } };
+  } catch {
+    return { step: 0, form: EMPTY };
+  }
+}
 
 export default function Apply() {
-  const [step, setStep] = useState(0);
-  const [form, setForm] = useState({
-    full_name: "", email: "", company: "", website: "", industry: "professional-services",
-    ownership_role: "Owner", revenue_range: "1m_5m", employees: "",
-    objectives: "", constraints: "", systems: "", attribution: "",
-  });
+  const draft = loadDraft();
+  const [step, setStep] = useState(draft.step);
+  const [form, setForm] = useState<ApplyForm>(draft.form);
   const [result, setResult] = useState<any>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
-  function set<K extends keyof typeof form>(key: K, value: string) {
+  useEffect(() => {
+    if (result) return;
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ step, form }));
+  }, [step, form, result]);
+
+  function set<K extends keyof ApplyForm>(key: K, value: string) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function validateStep() {
+    if (step === 0 && (!form.full_name.trim() || !form.email.trim() || !form.ownership_role.trim())) {
+      return "Name, email, and ownership role are required.";
+    }
+    if (step === 1 && (!form.company.trim() || !form.industry.trim() || !form.employees.trim())) {
+      return "Company, industry, and employees are required.";
+    }
+    if (step === 2 && (!form.objectives.trim() || !form.constraints.trim())) {
+      return "Share the objective and the current constraint so qualification can be reviewed.";
+    }
+    return "";
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const problem = validateStep();
+    if (problem) {
+      setErr(problem);
+      return;
+    }
     if (step < STEPS.length - 1) {
+      setErr("");
       setStep(step + 1);
       return;
     }
     setBusy(true);
     setErr("");
     try {
-      setResult(await api.post("/api/funnel/apply", form));
+      const res = await api.post("/api/funnel/apply", form);
+      setResult(res);
+      localStorage.removeItem(DRAFT_KEY);
     } catch (e: any) {
       setErr(e.message);
     }
@@ -37,24 +84,29 @@ export default function Apply() {
   }
 
   return (
-    <div className="public-shell">
-      <header className="public-top">
-        <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
-        <nav className="public-nav">
-          <Link to="/">Home</Link>
-          <Link to="/diagnostic">Diagnostic</Link>
-          <Link to="/webinar">Briefing</Link>
-        </nav>
-      </header>
+    <PublicChrome current="apply">
       <section className="public-section public-form-wrap">
+        <p className="public-kicker">Private organization</p>
         <h1>Membership application</h1>
-        <p className="public-lead">A private-organization application. Qualification is based on ownership, maturity, and fit. Data is used to review admission and prepare onboarding.</p>
+        <p className="public-lead">Qualification is based on ownership, maturity, and fit. There is no fake scarcity and no generic sales form.</p>
+        <p className="public-note">Data-use note: the application is used to review admission, prepare onboarding, and contact you about membership. It is not sold.</p>
         <div className="public-steps">{STEPS.map((s, i) => <span key={s} className={i === step ? "on" : ""}>{s}</span>)}</div>
         {result ? (
           <div className="public-result">
             <h2>Application received</h2>
             <p>{result.message}</p>
             <p>Qualification: {result.qualification}. Next route: {result.route}.</p>
+            {result.brief && (
+              <article className="apply-brief">
+                <h3>Implementation brief preview</h3>
+                <p>{result.brief.title}</p>
+                <p><strong>Objective.</strong> {result.brief.objective}</p>
+                <p><strong>Constraint.</strong> {result.brief.constraint}</p>
+                <ol>{(result.brief.first_30_days || []).map((line: string) => <li key={line}>{line}</li>)}</ol>
+                <p className="public-note">{result.brief.note}</p>
+              </article>
+            )}
+            <Link to="/login" className="public-btn">Member access</Link>
           </div>
         ) : (
           <form className="public-form" onSubmit={submit}>
@@ -69,7 +121,14 @@ export default function Apply() {
               <>
                 <label>Company<input value={form.company} onChange={(e) => set("company", e.target.value)} required /></label>
                 <label>Website<input value={form.website} onChange={(e) => set("website", e.target.value)} /></label>
-                <label>Industry<input value={form.industry} onChange={(e) => set("industry", e.target.value)} required /></label>
+                <label>Industry
+                  <select value={form.industry} onChange={(e) => set("industry", e.target.value)}>
+                    <option value="roofing">Roofing</option>
+                    <option value="real-estate">Real estate / land investing</option>
+                    <option value="agency">Agency</option>
+                    <option value="professional-services">Professional services</option>
+                  </select>
+                </label>
                 <label>Employees<input value={form.employees} onChange={(e) => set("employees", e.target.value)} required /></label>
               </>
             )}
@@ -90,7 +149,7 @@ export default function Apply() {
                 <label>How did you hear about DealFlow<input value={form.attribution} onChange={(e) => set("attribution", e.target.value)} placeholder="Briefing, referral, diagnostic" /></label>
               </>
             )}
-            {err && <div style={{ color: "var(--red)" }}>{err}</div>}
+            {err && <div className="login-error" role="alert">{err}</div>}
             <div className="public-cta">
               {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
               <button className="primary" disabled={busy} type="submit">{step < STEPS.length - 1 ? "Continue" : busy ? "Submitting…" : "Submit application"}</button>
@@ -98,6 +157,6 @@ export default function Apply() {
           </form>
         )}
       </section>
-    </div>
+    </PublicChrome>
   );
 }

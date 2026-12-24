@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useSession } from "../store";
 
 export default function Academy() {
   const { toast } = useSession();
+  const navigate = useNavigate();
   const [data, setData] = useState<any>(null);
   const [result, setResult] = useState<any>(null);
 
@@ -16,6 +18,8 @@ export default function Academy() {
       setResult(res);
       toast(res.status === "blocked" ? "Playbook blocked on missing connections." : "Playbook ran on this business.");
       load();
+      const threadId = res.thread?.id;
+      if (threadId) navigate(`/intelligence?thread=${threadId}`);
     } catch (e: any) {
       toast(e.message);
     }

@@ -7,7 +7,7 @@ import BrandMark from "./BrandMark";
 import Chat from "./Chat";
 
 const PRIMARY_NAV = [
-  { to: "/", label: "Intelligence", end: true },
+  { to: "/intelligence", label: "Intelligence", end: true },
   { to: "/work", label: "Work" },
   { to: "/connections", label: "Connections" },
   { to: "/academy", label: "Academy" },
@@ -22,14 +22,14 @@ export default function Layout() {
   const [chatOpen, setChatOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const isAgentHome = pathname === "/";
-  const hideFab = ["/", "/work", "/connections", "/academy", "/network", "/membership"].includes(pathname);
+  const isAgentHome = pathname === "/" || pathname === "/intelligence";
+  const hideFab = ["/", "/intelligence", "/work", "/connections", "/academy", "/network", "/membership"].includes(pathname);
   const initials = (user?.full_name || "?").split(" ").map((w: string) => w[0]).slice(0, 2).join("");
 
   return (
     <div className="app-shell app-shell-header">
       <header className="app-header">
-        <NavLink to="/" className="app-brand" onClick={() => setNavOpen(false)}>
+        <NavLink to="/intelligence" className="app-brand" onClick={() => setNavOpen(false)}>
           <BrandMark />
           <span>DealFlow</span>
         </NavLink>
@@ -62,7 +62,7 @@ export default function Layout() {
             <div className="avatar-menu">
               <div className="avatar-menu-meta">{org?.name}</div>
               <button type="button" className="ghost small" onClick={() => { setMenuOpen(false); navigate("/settings"); }}>Settings</button>
-              <button type="button" className="ghost small" onClick={logout}>Sign out</button>
+              <button type="button" className="ghost small" onClick={() => { logout(); navigate("/login"); }}>Sign out</button>
             </div>
           )}
           <button
