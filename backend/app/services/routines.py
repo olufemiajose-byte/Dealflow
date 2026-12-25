@@ -154,7 +154,11 @@ def run_routine(org_id: str, user_id: str | None, routine_key: str, force: bool 
     delivered = ["in_app"]
     blocked = [name for name, meta in channels.items() if name != "in_app" and meta["status"] != "connected"]
     finding = investigation.get("finding")
-    stayed_quiet = bool(previous.get("finding") and previous.get("finding") == finding and not force)
+    constraint = investigation.get("binding_constraint")
+    impact = float(investigation.get("impact_high") or investigation.get("impact_low") or 0)
+    material = constraint not in {None, "insufficient_operating_data", "monitor_conversion"} and impact > 0
+    unchanged = bool(previous.get("finding") and previous.get("finding") == finding and not force)
+    stayed_quiet = (not material) or unchanged
     result = {
         "investigation_id": str(investigation["id"]),
         "finding": finding,

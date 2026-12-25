@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-24 — Phase 1 production core
+
+### Fixed
+- Nightly no longer overwrites stored org HubSpot or Stripe credentials from host environment status.
+- Workspace data mode is labeled `sample`, `csv`, `live`, or `none` from real synced provider records.
+- Inbound SMS resolves the workspace from the Twilio destination number or Messaging Service SID.
+- Connection webhooks require HMAC or shared-secret verification, persist events idempotently, and evaluate triggers.
+- `/api/health` checks Postgres with `SELECT 1`.
+- Chat voice dictation works because `Permissions-Policy` allows `microphone=(self)`.
+
+### Added
+- Deep paginated sync for Stripe, HubSpot, QuickBooks, and Gmail, with OAuth refresh and honest status for the remaining providers.
+- Deterministic finance engine, 13-week cash forecast, multi-step tool calling, live investigation from source records, and an always-on worker.
+- Stripe `$1,000` membership checkout now provisions the org, owner invite, membership, and onboarding plan idempotently.
+
 ## 2026-12-24 — Funnel visuals, video slots, and owner-facing copy
 
 ### Changed

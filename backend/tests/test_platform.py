@@ -53,7 +53,7 @@ def test_investigation_produces_hypotheses_and_approval(tenant):
     assert result["recommendations"]
     assert result["approvals"]
     assert result["approvals"][0]["status"] == "pending"
-    assert result["data_mode"] == "live"
+    assert result["data_mode"] == "none"
     assert "pipeline exposure" in result["finding"].lower() or "pipeline" in result["finding"].lower()
 
 

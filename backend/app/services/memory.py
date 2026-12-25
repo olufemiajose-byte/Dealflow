@@ -73,11 +73,43 @@ def refresh_from_operating_data(org_id: str) -> list[dict]:
         upsert_fact(org_id, "owner_goals", profile["goals"], "dealflow.profile", 0.7)
     if profile.get("bottleneck"):
         upsert_fact(org_id, "stated_bottleneck", {"value": profile["bottleneck"]}, "dealflow.profile", 0.6)
-    upsert_fact(
-        org_id,
-        "finance_connected",
-        {"value": False, "note": "Accounting and bank data are not connected in this workspace."},
-        "dealflow.connections",
-        1.0,
+    connections = q(
+        """
+        select c.provider, c.status, c.category, c.synced_record_count,
+               (select count(*) from source_records s where s.org_id = c.org_id and s.provider = c.provider) as record_count
+        from connections c
+        where c.org_id = %s
+        """,
+        (org_id,),
     )
+    finance_providers = {"stripe", "quickbooks", "xero", "whop"}
+    crm_providers = {"hubspot", "gohighlevel", "close", "salesforce"}
+    ads_providers = {"meta_ads", "google_ads"}
+    comms_providers = {"gmail", "outlook", "slack", "twilio"}
+
+    def _flag(providers: set[str]) -> dict:
+        connected = [
+            row for row in connections
+            if row["provider"] in providers and row["status"] == "connected"
+        ]
+        records = sum(int(row.get("record_count") or 0) for row in connections if row["provider"] in providers)
+        return {
+            "value": bool(connected),
+            "providers": [row["provider"] for row in connected],
+            "record_count": records,
+            "note": (
+                f"Connected: {', '.join(row['provider'] for row in connected)}. Synced records: {records}."
+                if connected else
+                "No authorized connection in this category."
+            ),
+        }
+
+    finance = _flag(finance_providers)
+    crm = _flag(crm_providers)
+    ads = _flag(ads_providers)
+    comms = _flag(comms_providers)
+    upsert_fact(org_id, "finance_connected", finance, "dealflow.connections", 1.0)
+    upsert_fact(org_id, "crm_connected", crm, "dealflow.connections", 1.0)
+    upsert_fact(org_id, "ads_connected", ads, "dealflow.connections", 1.0)
+    upsert_fact(org_id, "comms_connected", comms, "dealflow.connections", 1.0)
     return list_facts(org_id)

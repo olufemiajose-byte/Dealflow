@@ -150,6 +150,21 @@ test("diagnostic, briefing, apply, and login follow the private-membership flow"
   assert.match(academy, /\/intelligence/);
 });
 
+test("workspace data mode labels stay honest for sample, csv, and live", () => {
+  const connectionsSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Connections.tsx"), "utf8");
+  const workSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Work.tsx"), "utf8");
+  const workspace = fs.readFileSync(path.join(frontendRoot, "src/pages/AgentWorkspace.tsx"), "utf8");
+  assert.match(connectionsSrc, /CSV snapshot/);
+  assert.match(connectionsSrc, /No live records/);
+  assert.match(workSrc, /CSV snapshot/);
+  assert.match(workspace, /CSV snapshot/);
+  assert.match(workspace, /No live records connected/);
+  assert.match(workspace, /Threshold crossed/);
+  assert.match(workspace, /Estimated exposure/);
+  assert.match(workspace, /Number\(finding\.impact_high \|\| finding\.impact_low \|\| 0\) > 0/);
+  assert.doesNotMatch(connectionsSrc, /Imported snapshot/);
+});
+
 test("Intelligence and Work surface proactive Heartbeat, triggers, and Prompt-11 brief", () => {
   const workspace = fs.readFileSync(path.join(frontendRoot, "src/pages/AgentWorkspace.tsx"), "utf8");
   const workSrc = fs.readFileSync(path.join(frontendRoot, "src/pages/Work.tsx"), "utf8");

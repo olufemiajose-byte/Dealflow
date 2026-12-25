@@ -13,7 +13,7 @@ from ..services.connector_engine import (
 from ..services.connectors import workspace_data_mode
 from ..services.csv_import import import_csv
 from ..services.execution import decide_approval, list_work, verify_execution
-from ..services.investigation import get_investigation, latest_finding, list_investigations, run_investigation
+from ..services.investigation import current_finding, get_investigation, latest_finding, list_investigations, run_investigation
 from ..services.memory import list_facts, refresh_from_operating_data
 from ..services.membership import (
     decide_introduction, ensure_membership, network_snapshot, prepare_csm_agenda,
@@ -49,6 +49,8 @@ class ApiKeyIn(BaseModel):
     api_key: str = Field(min_length=8, max_length=400)
     account_sid: str | None = None
     host: str | None = None
+    from_number: str | None = None
+    messaging_service_sid: str | None = None
 
 
 class PermissionsIn(BaseModel):
@@ -147,11 +149,7 @@ class ToolIn(BaseModel):
 def intelligence_home(user: CurrentUser = Depends(get_current_user)):
     refresh_from_operating_data(user.org_id)
     facts = list_facts(user.org_id)
-    finding = latest_finding(user.org_id)
-    if not finding:
-        finding = run_investigation(user.org_id, user.id, prompt="binding constraint", trigger="home")
-    else:
-        finding = get_investigation(user.org_id, str(finding["id"]))
+    finding = current_finding(user.org_id, user.id)
     heartbeat = next((row for row in ensure_routines(user.org_id) if row["routine_key"] == "heartbeat"), None)
     if heartbeat and not heartbeat.get("last_run_at"):
         run_routine(user.org_id, user.id, "heartbeat", force=True)
@@ -323,9 +321,16 @@ def connection_adapter_start(provider: str, body: AdapterIn, user: CurrentUser =
 
 
 @router.get("/connections/{provider}/oauth/callback")
-def connection_oauth_callback(provider: str, code: str | None = None, state: str | None = None, error: str | None = None):
+def connection_oauth_callback(
+    provider: str,
+    request: Request,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
+):
     try:
-        oauth_callback(provider, code, state, error)
+        extra = {k: v for k, v in request.query_params.items() if k in {"realmId", "realm_id"}}
+        oauth_callback(provider, code, state, error, extra=extra)
         return RedirectResponse(url=f"/connections?connected={provider}", status_code=302)
     except HTTPException as exc:
         return RedirectResponse(url=f"/connections?oauth_error={exc.detail}", status_code=302)
@@ -338,7 +343,12 @@ def connection_oauth_refresh(provider: str, user: CurrentUser = Depends(get_curr
 
 @router.post("/connections/{provider}/connect-key")
 def connection_connect_key(provider: str, body: ApiKeyIn, user: CurrentUser = Depends(get_current_user)):
-    extra = {"account_sid": body.account_sid, "host": body.host}
+    extra = {
+        "account_sid": body.account_sid,
+        "host": body.host,
+        "from_number": body.from_number,
+        "messaging_service_sid": body.messaging_service_sid,
+    }
     return connect_api_key(user.org_id, user.id, provider, body.api_key, extra)
 
 
@@ -359,7 +369,8 @@ def connection_disconnect(provider: str, user: CurrentUser = Depends(get_current
 
 @router.post("/connections/{provider}/webhook")
 async def connection_webhook(provider: str, request: Request):
-    return {"ok": True, "provider": provider, "received": True}
+    from ..services.connection_webhooks import ingest_connection_webhook
+    return await ingest_connection_webhook(provider, request)
 
 
 @router.get("/academy/playbooks")

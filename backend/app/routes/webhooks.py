@@ -22,6 +22,52 @@ router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
 STOP_WORDS = {"stop", "stopall", "unsubscribe", "cancel", "end", "quit"}
 
 
+def _digits(value: str) -> str:
+    return re.sub(r"\D", "", value or "")
+
+
+def _org_from_twilio_destination(to_number: str, messaging_service_sid: str) -> str | None:
+    """Resolve the workspace from the Twilio destination, never a global contact lookup."""
+    to_digits = _digits(to_number)
+    if messaging_service_sid:
+        row = q1(
+            "select org_id from org_telephony where messaging_service_sid = %s",
+            (messaging_service_sid,),
+        )
+        if row:
+            return str(row["org_id"])
+    if to_digits:
+        row = q1(
+            """
+            select org_id from org_telephony
+            where regexp_replace(coalesce(phone_e164, ''), '\\D', '', 'g') like %s
+            limit 1
+            """,
+            (f"%{to_digits[-10:]}",),
+        )
+        if row:
+            return str(row["org_id"])
+        from ..db import q
+        from ..services.connector_engine import load_credentials
+        matches = []
+        rows = q("select org_id from connections where provider = 'twilio' and status = 'connected'")
+        for item in rows:
+            payload = load_credentials(str(item["org_id"]), "twilio") or {}
+            stored = _digits(str(payload.get("from_number") or payload.get("phone") or ""))
+            msid = str(payload.get("messaging_service_sid") or "")
+            if stored and to_digits and stored[-10:] == to_digits[-10:]:
+                matches.append(str(item["org_id"]))
+            elif messaging_service_sid and msid and msid == messaging_service_sid:
+                matches.append(str(item["org_id"]))
+        if len(set(matches)) == 1:
+            return matches[0]
+        host_from = _digits(telephony_settings().get("from_number") or "")
+        if host_from and to_digits and host_from[-10:] == to_digits[-10:] and len(rows) == 1:
+            return str(rows[0]["org_id"])
+    log.info("unmatched Twilio destination to=%s messaging_service=%s", to_number, messaging_service_sid)
+    return None
+
+
 async def _twilio_form(request: Request) -> dict:
     form = dict(await request.form())
     url = str(request.url)
@@ -37,16 +83,25 @@ async def _twilio_form(request: Request) -> dict:
 async def inbound_sms(request: Request):
     form = await _twilio_form(request)
     from_number = form.get("From", "")
+    to_number = form.get("To", "")
+    messaging_sid = form.get("MessagingServiceSid", "")
     body = (form.get("Body") or "").strip()
+    org_id = _org_from_twilio_destination(to_number, messaging_sid)
+    if not org_id:
+        log.info("inbound sms rejected: destination number is not mapped to a workspace")
+        return Response(content="<Response/>", media_type="text/xml")
     digits = re.sub(r"\D", "", from_number)[-10:]
     contact = q1(
-        "select * from contacts where regexp_replace(coalesce(phone, ''), '\\D', '', 'g') like %s order by created_at limit 1",
-        (f"%{digits}",),
+        """
+        select * from contacts
+        where org_id = %s and regexp_replace(coalesce(phone, ''), '\\D', '', 'g') like %s
+        order by created_at limit 1
+        """,
+        (org_id, f"%{digits}"),
     )
     if not contact:
-        log.info("inbound sms from unknown number")
+        log.info("inbound sms from unknown number for org %s", org_id)
         return Response(content="<Response/>", media_type="text/xml")
-    org_id = str(contact["org_id"])
     deal = q1(
         "select id from deals where primary_contact_id = %s and org_id = %s and status = 'active' order by updated_at desc limit 1",
         (contact["id"], org_id),
@@ -207,13 +262,18 @@ async def stripe_webhook(request: Request):
         raise HTTPException(400, "Invalid Stripe signature")
     obj = event["data"]["object"]
     if event["type"] == "checkout.session.completed":
-        org_id = (obj.get("metadata") or {}).get("org_id")
-        if org_id:
-            execute(
-                "update organizations set plan = 'pro', stripe_customer_id = %s, stripe_subscription_id = %s where id = %s",
-                (obj.get("customer"), obj.get("subscription"), org_id),
-            )
-            log_activity(org_id, "automation", "Subscription activated: pro plan")
+        metadata = obj.get("metadata") or {}
+        if metadata.get("membership") == "flagship_1000":
+            from ..services.membership_provision import provision_membership_from_checkout
+            provision_membership_from_checkout(obj, event_id=event.get("id"))
+        else:
+            org_id = metadata.get("org_id")
+            if org_id:
+                execute(
+                    "update organizations set plan = 'pro', stripe_customer_id = %s, stripe_subscription_id = %s where id = %s",
+                    (obj.get("customer"), obj.get("subscription"), org_id),
+                )
+                log_activity(org_id, "automation", "Subscription activated: pro plan")
     elif event["type"] in ("customer.subscription.deleted", "customer.subscription.paused"):
         org = q1("select id from organizations where stripe_subscription_id = %s", (obj.get("id"),))
         if org:

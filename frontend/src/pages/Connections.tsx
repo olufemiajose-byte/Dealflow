@@ -125,7 +125,7 @@ export default function Connections() {
           <div className="page-sub">Authorize finance, CRM, ads, analytics, communications, and productivity systems. Authentication is never simulated.</div>
         </div>
         <span className={`pill ${data.data_mode === "sample" ? "amber" : ""}`}>
-          {data.data_mode === "sample" ? "Sample workspace data" : data.data_mode === "imported" ? "Imported snapshot" : "Live workspace"}
+          {data.data_mode === "sample" ? "Sample workspace data" : data.data_mode === "csv" || data.data_mode === "imported" ? "CSV snapshot" : data.data_mode === "live" ? "Live workspace" : "No live records"}
         </span>
       </div>
 

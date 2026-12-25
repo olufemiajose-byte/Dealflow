@@ -13,6 +13,7 @@ from .metrics import recompute_metrics
 
 KIND_MAP = {
     "stripe": "charge",
+    "invoice": "invoice",
     "crm": "opportunity",
     "ads": "ad_spend",
     "pnl": "pnl",
@@ -25,6 +26,8 @@ def _kind_from_headers(headers: list[str], declared: str | None) -> str:
     if declared and declared in KIND_MAP:
         return declared
     lowered = {h.lower() for h in headers}
+    if "object_type" in lowered or "invoice_id" in lowered or "invoice" in lowered:
+        return "invoice"
     if {"amount", "status"} <= lowered or "charge_id" in lowered:
         return "stripe"
     if {"spend", "campaign"} & lowered:
@@ -58,11 +61,19 @@ def import_csv(org_id: str, user_id: str, filename: str, content: str, kind: str
                     payload[numeric] = float(str(payload[numeric]).replace("$", "").replace(",", ""))
                 except ValueError:
                     pass
+        row_kind = resolved
+        object_type = str(payload.get("object_type") or payload.get("record_type") or "").lower()
+        if object_type in {"invoice", "invoices"}:
+            row_kind = "invoice"
+        elif object_type in {"charge", "payment", "refund"}:
+            row_kind = "stripe"
+        record_type = KIND_MAP[row_kind]
         external = (
-            payload.get("id") or payload.get("charge_id") or payload.get("deal_id")
+            payload.get("id") or payload.get("charge_id") or payload.get("invoice_id")
+            or payload.get("external_id") or payload.get("deal_id")
             or payload.get("campaign") or hashlib.sha256(str(sorted(payload.items())).encode()).hexdigest()[:16]
         )
-        key = f"csv:{resolved}:{external}"
+        key = f"csv:{row_kind}:{external}"
         existing = q1("select id from source_records where org_id = %s and idempotency_key = %s", (org_id, key))
         if existing:
             duplicates += 1
@@ -73,8 +84,8 @@ def import_csv(org_id: str, user_id: str, filename: str, content: str, kind: str
             values (%s, %s, %s, %s, %s, %s, %s) returning id
             """,
             (
-                org_id, f"csv_{resolved}", record_type, str(external), key, jsonb(payload),
-                jsonb({"filename": filename, "kind": resolved, "source": "csv_import"}),
+                org_id, f"csv_{row_kind}", record_type, str(external), key, jsonb(payload),
+                jsonb({"filename": filename, "kind": row_kind, "source": "csv_import"}),
             ),
         )
         inserted += 1

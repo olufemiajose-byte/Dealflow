@@ -106,32 +106,16 @@ def _runtime_status(provider: str) -> dict:
 
 
 def sync_registry(org_id: str) -> list[dict]:
-    for item in CATALOG:
-        runtime = _runtime_status(item["provider"])
-        q1(
-            """
-            insert into connections (org_id, provider, display_name, category, status, data_mode,
-                                     capabilities, permissions, health, last_sync_at, last_error)
-            values (%s, %s, %s, %s, %s, %s, %s, %s, %s, now(), %s)
-            on conflict (org_id, provider) do update set
-              display_name = excluded.display_name,
-              category = excluded.category,
-              status = excluded.status,
-              data_mode = excluded.data_mode,
-              capabilities = excluded.capabilities,
-              health = excluded.health,
-              last_sync_at = now(),
-              last_error = excluded.last_error
-            returning id
-            """,
-            (
-                org_id, item["provider"], item["display_name"], item["category"],
-                runtime["status"], runtime["data_mode"], jsonb(item["capabilities"]),
-                jsonb({"read": "read" in item["capabilities"], "write": "write" in item["capabilities"]}),
-                runtime["health"],
-                None if runtime["status"] != "not_connected" else runtime["detail"],
-            ),
-        )
+    """Refresh catalog metadata without overwriting stored org credentials.
+
+    Connection status is derived from per-org encrypted credentials and last
+    successful sync. Host environment fallbacks never disconnect a live org.
+    """
+    from .connection_status import refresh_connection_status
+    from .connector_engine import ensure_catalog
+
+    ensure_catalog(org_id)
+    refresh_connection_status(org_id)
     return list_connections(org_id)
 
 
@@ -149,15 +133,5 @@ def list_connections(org_id: str) -> list[dict]:
 
 
 def workspace_data_mode(org_id: str) -> str:
-    imported = q1("select count(*) as n from source_records where org_id = %s", (org_id,))
-    if imported and int(imported["n"]) > 0:
-        live = q1(
-            "select count(*) as n from connections where org_id = %s and status = 'connected' and data_mode = 'live'",
-            (org_id,),
-        )
-        return "live" if live and int(live["n"]) > 0 else "imported"
-    demo = q1(
-        "select email from users where org_id = %s and email like %s limit 1",
-        (org_id, "demo%@dealflow.app"),
-    )
-    return "sample" if demo else "live"
+    from .connection_status import workspace_data_mode as honest_mode
+    return honest_mode(org_id)

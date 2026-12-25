@@ -13,7 +13,8 @@ from ..role_config import get_role
 from .anthropic_client import ai_available, complete
 from .investigation import get_investigation, latest_finding
 from .knowledge import context_block
-from .llm import complete_chat, provider_status
+from .llm import complete_chat, provider_status, run_tool_loop
+from .read_tools import READ_TOOLS, READ_TOOL_NAMES, execute_read_tool
 
 COO_TOOLS = [
     {
@@ -116,17 +117,29 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         return _mock_chat(org_id, last_user, normalized)
 
     knowledge = context_block(org_id, str(last_user)[:300], 6)
+    from .connectors import workspace_data_mode
+    try:
+        data_mode = workspace_data_mode(org_id)
+    except Exception:
+        data_mode = "none"
     system = (
         "You are DealFlow, an autonomous executive intelligence and execution partner for an established "
-        "business. You are not a chatbot, CRM, or coaching program. You answer from the live data below, "
-        "you propose concrete writes through tools, and you never invent records or numbers.\n\n"
+        "business. You are not a chatbot, CRM, or coaching program.\n\n"
+        "DealFlow standard:\n"
+        "1. Inspect real records through the read tools before answering. Call query_source_records, "
+        "run_finance_metrics, run_pipeline_analysis, get_company_memory, or search_knowledge first.\n"
+        "2. Separate confirmed facts from assumptions and unknowns.\n"
+        "3. Test competing explanations before recommending a fix.\n"
+        "4. Quantify dollar impact using computed math from tools only. Never guess finance numbers.\n"
+        "5. State clearly what is missing when data is not connected yet.\n"
+        "6. Never invent records, completed actions, attribution, or financial outcomes.\n\n"
         "Register: calm, direct, executive. No hype. Periods and commas only, never em dashes or en dashes.\n"
-        "When the user asks you to do something that changes data, call the matching tool. The UI asks the "
-        "user to confirm before anything commits, so propose decisively.\n"
-        "Prioritize the binding constraint, competing explanations, quantified impact, and the next "
-        "approved intervention. Distinguish sample workspace data from live connectors.\n"
+        "When the user asks you to do something that changes data, call the matching write tool. The UI asks the "
+        "user to confirm before anything commits, so propose decisively. Write tools stay behind explicit owner approval.\n"
+        "Distinguish sample, csv, and live workspace data. Do not treat a CSV snapshot as a live connector.\n"
         "Every material opportunity must carry an owner and a dated next action. If you see a violation, "
         "say so and propose the fix.\n\n"
+        f"WORKSPACE DATA MODE: {data_mode}.\n"
         f"USER PROFILE: role {profile.get('role_key')}, goals {profile.get('goals')}, "
         f"bottleneck {profile.get('bottleneck')}, markets {profile.get('markets')}, "
         f"buy box {profile.get('buy_box')}.\n"
@@ -135,17 +148,26 @@ def chat(org_id: str, user_id: str, messages: list[dict]) -> dict[str, Any]:
         f"COMPANY RECORDS:\n{_pipeline_context(org_id)}\n\n"
         f"ACCOUNT KNOWLEDGE:\n{knowledge}"
     )
-    if ai_available():
-        result = complete(
-            org_id, user_id,
-            system=system,
-            messages=normalized,
-            tier="reasoning",
-            max_tokens=1500,
-            tools=COO_TOOLS,
-        )
-    else:
-        result = complete_chat(org_id, user_id, system, normalized, tools=COO_TOOLS)
+    tools = [*READ_TOOLS, *COO_TOOLS]
+
+    def _complete(org_id_, user_id_, system_, messages_, tools=None, max_tokens=4000):
+        if ai_available():
+            return complete(
+                org_id_, user_id_,
+                system=system_,
+                messages=messages_,
+                tier="reasoning",
+                max_tokens=max(max_tokens, 4000),
+                tools=tools,
+            )
+        return complete_chat(org_id_, user_id_, system_, messages_, tools=tools, max_tokens=max_tokens)
+
+    result = run_tool_loop(
+        org_id, user_id, system, normalized, tools,
+        execute_read=lambda name, arguments: execute_read_tool(org_id, name, arguments),
+        read_tool_names=READ_TOOL_NAMES,
+        complete_fn=_complete,
+    )
     proposed = []
     for call in result["tool_calls"]:
         action_type = TOOL_TO_ACTION.get(call["name"])
