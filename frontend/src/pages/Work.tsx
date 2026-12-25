@@ -9,8 +9,20 @@ export default function Work() {
   const [detail, setDetail] = useState<any>(null);
   const [impact, setImpact] = useState<Record<string, string>>({});
   const [brief, setBrief] = useState<any>(null);
+  const [draft, setDraft] = useState<Record<string, string>>({});
 
-  const load = () => api.get("/api/work").then(setData).catch((e) => toast(e.message));
+  const load = () => api.get("/api/work").then((next) => {
+    setData(next);
+    const settings = next?.proactivity?.settings || {};
+    setDraft({
+      owner_phone: settings.owner_phone || "",
+      owner_whatsapp: settings.owner_whatsapp || "",
+      owner_imessage: settings.owner_imessage || "",
+      owner_email: settings.owner_email || "",
+      slack_channel: settings.slack_channel || "",
+      funnel_url: settings.funnel_url || "",
+    });
+  }).catch((e) => toast(e.message));
   useEffect(() => { load(); }, []);
 
   async function openInvestigation(id: string) {
@@ -89,9 +101,9 @@ export default function Work() {
     }
   }
 
-  async function patchSettings(patch: any) {
+  async function patchSettings(patch: any, reload = true) {
     await api.patch("/api/proactivity/settings", patch);
-    load();
+    if (reload) load();
   }
 
   async function patchTrigger(key: string, enabled: boolean) {
@@ -175,17 +187,36 @@ export default function Work() {
             to
             <input type="number" min={0} max={23} value={data.proactivity?.settings?.quiet_hours_end ?? 7} onChange={(e) => patchSettings({ quiet_hours_end: Number(e.target.value) })} />
           </label>
-          {["in_app", "email", "sms", "voice"].map((channel) => (
+          {["in_app", "email", "sms", "whatsapp", "imessage", "slack", "voice"].map((channel) => (
             <label key={channel} className="toggle-row">
               <input
                 type="checkbox"
                 checked={Boolean(data.proactivity?.settings?.consent?.[channel])}
                 onChange={(e) => patchSettings({ consent: { ...(data.proactivity?.settings?.consent || {}), [channel]: e.target.checked } })}
               />
-              {channel === "sms" ? "SMS / WhatsApp" : channel === "voice" ? "Proactive Voice Call" : channel === "in_app" ? "In-app" : "Email"}
-              <span className="page-sub"> · {data.proactivity?.channel_status?.[channel === "voice" ? "voice" : channel === "sms" ? "sms" : channel]?.status || "available"}</span>
+              {channel === "sms" ? "SMS" : channel === "whatsapp" ? "WhatsApp" : channel === "imessage" ? "iMessage" : channel === "voice" ? "Proactive Voice Call" : channel === "in_app" ? "In-app" : channel === "slack" ? "Slack" : "Email"}
+              <span className="page-sub"> · {data.proactivity?.channel_status?.[channel]?.status || "available"}</span>
             </label>
           ))}
+          <label>Owner phone
+            <input value={draft.owner_phone || ""} onChange={(e) => setDraft((prev) => ({ ...prev, owner_phone: e.target.value }))} onBlur={(e) => patchSettings({ owner_phone: e.target.value }, false)} />
+          </label>
+          <label>Owner WhatsApp
+            <input value={draft.owner_whatsapp || ""} onChange={(e) => setDraft((prev) => ({ ...prev, owner_whatsapp: e.target.value }))} onBlur={(e) => patchSettings({ owner_whatsapp: e.target.value }, false)} />
+          </label>
+          <label>Owner iMessage
+            <input value={draft.owner_imessage || ""} onChange={(e) => setDraft((prev) => ({ ...prev, owner_imessage: e.target.value }))} onBlur={(e) => patchSettings({ owner_imessage: e.target.value }, false)} />
+          </label>
+          <label>Owner email
+            <input value={draft.owner_email || ""} onChange={(e) => setDraft((prev) => ({ ...prev, owner_email: e.target.value }))} onBlur={(e) => patchSettings({ owner_email: e.target.value }, false)} />
+          </label>
+          <label>Slack channel
+            <input value={draft.slack_channel || ""} onChange={(e) => setDraft((prev) => ({ ...prev, slack_channel: e.target.value }))} onBlur={(e) => patchSettings({ slack_channel: e.target.value }, false)} />
+          </label>
+          <label>Public funnel URL
+            <input value={draft.funnel_url || ""} onChange={(e) => setDraft((prev) => ({ ...prev, funnel_url: e.target.value }))} onBlur={(e) => patchSettings({ funnel_url: e.target.value }, false)} />
+          </label>
+          <p className="page-sub">WhatsApp, SMS, iMessage, Slack, email, and voice stay not_configured until the host keys and owner addresses are set. Reply YES, APPROVE, SNOOZE, or DEFER from the owner number.</p>
         </div>
 
         <h3>Proactive Voice & Outbound Escalation Brief</h3>

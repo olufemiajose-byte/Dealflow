@@ -9,12 +9,19 @@ from pathlib import Path
 from cryptography.fernet import Fernet, InvalidToken
 
 from ..config import get_settings
+from .security import is_production, require_connector_secret
 
 _DEV_KEY_FILE = Path(__file__).resolve().parents[3] / ".connector_dev_key"
 
 
 def _fernet() -> Fernet:
-    raw = os.environ.get("CONNECTOR_SECRET") or get_settings().app_secret
+    require_connector_secret()
+    raw = os.environ.get("CONNECTOR_SECRET") or get_settings().connector_secret or get_settings().app_secret
+    if is_production():
+        if not raw or raw in {"change-me-in-production", "change-me-to-a-long-random-connector-secret"}:
+            raise RuntimeError("CONNECTOR_SECRET is required in production. Refusing to start with a fallback key.")
+        digest = hashlib.sha256(raw.encode("utf-8")).digest()
+        return Fernet(base64.urlsafe_b64encode(digest))
     if not raw or raw == "change-me-in-production":
         if _DEV_KEY_FILE.exists():
             key = _DEV_KEY_FILE.read_bytes().strip()

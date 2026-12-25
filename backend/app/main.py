@@ -33,6 +33,8 @@ if settings.sentry_dsn_backend:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from .db import pool
+    from .services.security import require_connector_secret
+    require_connector_secret()
     pool()  # open the pool at boot so a bad DATABASE_URL fails fast
     yield
 

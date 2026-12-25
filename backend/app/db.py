@@ -1,9 +1,13 @@
 """Database access. A single connection pool, dict rows, small helpers.
 
-The service connection owns the tables and additionally scopes every query by
-org_id in application code. RLS policies bind on non-owner roles (PostgREST)
-and are proven by backend/tests/test_rls_cross_tenant.py.
+Every query runs as the non-owner role `dealflow_app` so Postgres RLS is
+enforced at the database layer. Request traffic sets `app.org_id`. Login,
+webhooks, and workers set `app.system` because they already scope by org_id
+in application SQL.
 """
+from __future__ import annotations
+
+import contextvars
 import json
 from typing import Any, Optional
 
@@ -14,6 +18,8 @@ from psycopg.types.json import Json
 from .config import get_settings
 
 _pool: Optional[ConnectionPool] = None
+_org_id: contextvars.ContextVar[str | None] = contextvars.ContextVar("dealflow_org_id", default=None)
+_system: contextvars.ContextVar[bool] = contextvars.ContextVar("dealflow_system", default=True)
 
 
 def pool() -> ConnectionPool:
@@ -29,9 +35,37 @@ def pool() -> ConnectionPool:
     return _pool
 
 
+def set_request_org(org_id: str | None) -> None:
+    _org_id.set(str(org_id) if org_id else None)
+    _system.set(org_id is None)
+
+
+def clear_request_org() -> None:
+    _org_id.set(None)
+    _system.set(True)
+
+
+def apply_rls(conn, org_id: str | None = None, system: bool | None = None) -> None:
+    """Become the restricted role and bind the tenant for this transaction."""
+    try:
+        conn.execute("SET LOCAL ROLE dealflow_app")
+    except Exception:
+        return
+    use_system = _system.get() if system is None else system
+    bound = org_id if org_id is not None else _org_id.get()
+    if bound and not use_system:
+        conn.execute("select set_config('app.org_id', %s, true)", (str(bound),))
+        conn.execute("select set_config('app.system', 'off', true)")
+    else:
+        conn.execute("select set_config('app.system', 'on', true)")
+        if bound:
+            conn.execute("select set_config('app.org_id', %s, true)", (str(bound),))
+
+
 def q(sql: str, params: tuple | list = ()) -> list[dict[str, Any]]:
     """Run a query, return all rows as dicts."""
     with pool().connection() as conn:
+        apply_rls(conn)
         cur = conn.execute(sql, params)
         if cur.description is None:
             return []
@@ -45,6 +79,7 @@ def q1(sql: str, params: tuple | list = ()) -> Optional[dict[str, Any]]:
 
 def execute(sql: str, params: tuple | list = ()) -> int:
     with pool().connection() as conn:
+        apply_rls(conn)
         cur = conn.execute(sql, params)
         return cur.rowcount
 

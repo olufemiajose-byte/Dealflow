@@ -83,6 +83,36 @@ class TwilioConnector:
         )
         return {"sid": call.sid, "status": call.status or "queued", "mock": False}
 
+    def send_whatsapp(self, to: str, body: str, from_number: str) -> dict[str, Any]:
+        if is_mock():
+            sid = "SM" + hashlib.sha256(f"{to}{body}".encode()).hexdigest()[:16]
+            return {"sid": sid, "status": "sent", "mock": True}
+        s = telephony_settings()
+        kwargs: dict[str, Any] = {"to": to, "from_": from_number, "body": body}
+        if s["base_url"]:
+            kwargs["status_callback"] = f"{s['base_url']}/api/webhooks/twilio/status"
+        msg = _client().messages.create(**kwargs)
+        return {"sid": msg.sid, "status": msg.status or "queued", "mock": False}
+
+    def place_executive_call(self, to: str, org_id: str, escalation_id: str | None = None) -> dict[str, Any]:
+        if is_mock():
+            sid = "CA" + hashlib.sha256(f"exec{to}".encode()).hexdigest()[:16]
+            return {"sid": sid, "status": "initiated", "mock": True}
+        s = telephony_settings()
+        if not s["base_url"]:
+            raise RuntimeError("Set APP_BASE_URL so Twilio can reach the executive voice webhook.")
+        url = f"{s['base_url']}/api/webhooks/twilio/voice/executive?org_id={org_id}"
+        if escalation_id:
+            url += f"&escalation_id={escalation_id}"
+        call = _client().calls.create(
+            to=to,
+            from_=s["from_number"],
+            url=url,
+            status_callback=f"{s['base_url']}/api/webhooks/twilio/status",
+            status_callback_event=["completed", "no-answer", "busy", "failed"],
+        )
+        return {"sid": call.sid, "status": call.status or "queued", "mock": False}
+
 
 def validate_signature(url: str, params: dict, signature: str) -> bool:
     """Twilio webhook authenticity. In mock mode webhooks are trusted only in

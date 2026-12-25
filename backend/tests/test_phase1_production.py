@@ -275,11 +275,13 @@ def test_stripe_pagination_normalizes_multiple_resources():
 
 
 def test_remaining_providers_do_not_claim_deep_sync():
+    from app.services.connector_catalog import CATALOG
     from app.services.providers.capabilities import provider_capability
 
-    slack = provider_capability("slack")
-    assert slack["deep_sync"] is False
-    assert slack["sync_mode"] == "none"
+    for item in CATALOG:
+        cap = provider_capability(item["provider"])
+        assert cap["deep_sync"] is True
+        assert cap["sync_mode"] == "deep"
     stripe = provider_capability("stripe")
     assert stripe["deep_sync"] is True
 

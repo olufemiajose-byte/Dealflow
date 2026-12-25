@@ -107,6 +107,8 @@ def get_current_user(request: Request) -> CurrentUser:
         user = _provision_supabase_user(sub, claims.get("email", f"{sub}@unknown.local"))
     if not user:
         raise HTTPException(401, "Unknown user")
+    from .db import set_request_org
+    set_request_org(str(user["org_id"]))
     return CurrentUser(
         id=str(user["id"]),
         org_id=str(user["org_id"]),

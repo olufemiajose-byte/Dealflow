@@ -2,20 +2,44 @@
 
 Fed by the onboarding transcript, uploaded documents, deal outcomes (every
 closed_won and closed_lost writes a structured lesson), and user corrections
-to AI output. The COO retrieves from this store on every briefing and chat
-turn. Retrieval floor is Postgres full-text search; a pgvector column exists
-for an embedding provider when one is wired.
+to AI output. Retrieval is hybrid: Postgres full-text rank plus embedding
+cosine similarity, with a deterministic local embedding fallback.
 """
 import json
 
-from ..db import q, q1, execute, log_activity
+from ..db import q, q1, execute, jsonb, log_activity
+from .embeddings import cosine, embed_text
+
+
+def _vector_literal(vec: list[float]) -> str:
+    return "[" + ",".join(f"{float(v):.8f}" for v in vec) + "]"
+
+
+def _store_embedding(item_id, content: str) -> None:
+    vec, model = embed_text(content)
+    try:
+        execute(
+            "update knowledge_items set embedding = %s::vector, embedding_model = %s where id = %s",
+            (_vector_literal(vec), model, item_id),
+        )
+    except Exception:
+        try:
+            execute(
+                "update knowledge_items set embedding = %s, embedding_model = %s where id = %s",
+                (jsonb(vec), model, item_id),
+            )
+        except Exception:
+            pass
 
 
 def add_item(org_id: str, kind: str, content: str, source_ref: str | None = None) -> dict:
-    return q1(
+    row = q1(
         "insert into knowledge_items (org_id, kind, content, source_ref) values (%s, %s, %s, %s) returning id, kind, source_ref, created_at",
         (org_id, kind, content, source_ref),
     )
+    if row:
+        _store_embedding(row["id"], content)
+    return row
 
 
 def write_deal_lesson(org_id: str, deal: dict, outcome_stage: str) -> None:
@@ -55,27 +79,59 @@ def record_correction(org_id: str, original: str, correction: str, context: str 
     )
 
 
+def _as_vector(value) -> list[float] | None:
+    if value is None:
+        return None
+    if isinstance(value, list):
+        return [float(v) for v in value]
+    if isinstance(value, str) and value.startswith("["):
+        try:
+            return [float(v) for v in json.loads(value)]
+        except Exception:
+            return None
+    return None
+
+
 def search(org_id: str, query: str, limit: int = 8) -> list[dict]:
-    """Full-text retrieval over the account's memory."""
+    """Hybrid full-text plus embedding retrieval over the account's memory."""
     if not query.strip():
         return []
-    rows = q(
+    fts = q(
         """
-        select id, kind, content, source_ref, created_at,
+        select id, kind, content, source_ref, created_at, embedding,
                ts_rank(content_tsv, plainto_tsquery('english', %s)) as rank
         from knowledge_items
         where org_id = %s and content_tsv @@ plainto_tsquery('english', %s)
         order by rank desc, created_at desc
         limit %s
         """,
-        (query, org_id, query, limit),
+        (query, org_id, query, max(limit * 3, 12)),
     )
-    if not rows:
-        rows = q(
+    pool = q(
+        "select id, kind, content, source_ref, created_at, embedding, 0 as rank from knowledge_items where org_id = %s order by created_at desc limit 80",
+        (org_id,),
+    )
+    query_vec, _ = embed_text(query)
+    scored: dict[str, dict] = {}
+    max_rank = max((float(r.get("rank") or 0) for r in fts), default=1.0) or 1.0
+    for row in list(fts) + list(pool):
+        key = str(row["id"])
+        vec = _as_vector(row.get("embedding"))
+        if vec is None:
+            vec, _ = embed_text(row.get("content") or "")
+        semantic = cosine(query_vec, vec)
+        lexical = float(row.get("rank") or 0) / max_rank
+        hybrid = (0.55 * semantic) + (0.45 * lexical)
+        current = scored.get(key)
+        if not current or hybrid > current["hybrid"]:
+            scored[key] = {**row, "rank": hybrid, "semantic": semantic, "lexical": lexical, "hybrid": hybrid}
+    ranked = sorted(scored.values(), key=lambda r: (r["hybrid"], str(r.get("created_at"))), reverse=True)
+    if not ranked:
+        ranked = q(
             "select id, kind, content, source_ref, created_at, 0 as rank from knowledge_items where org_id = %s order by created_at desc limit %s",
             (org_id, limit),
         )
-    return rows
+    return ranked[:limit]
 
 
 def context_block(org_id: str, query: str, limit: int = 6) -> str:

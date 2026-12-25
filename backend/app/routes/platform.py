@@ -76,6 +76,14 @@ class ProactivitySettingsIn(BaseModel):
     quiet_hours_end: int | None = None
     timezone: str | None = None
     consent: dict | None = None
+    owner_phone: str | None = None
+    owner_email: str | None = None
+    owner_whatsapp: str | None = None
+    owner_imessage: str | None = None
+    slack_webhook_url: str | None = None
+    slack_channel: str | None = None
+    email_webhook_url: str | None = None
+    funnel_url: str | None = None
 
 
 class TriggerPatch(BaseModel):
@@ -267,7 +275,7 @@ def proactivity(user: CurrentUser = Depends(get_current_user)):
 
 @router.patch("/proactivity/settings")
 def proactivity_settings(body: ProactivitySettingsIn, user: CurrentUser = Depends(get_current_user)):
-    update_settings(user.org_id, body.model_dump())
+    update_settings(user.org_id, body.model_dump(exclude_none=True))
     return proactivity_snapshot(user.org_id)
 
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-25 — Phase 2 brain, connectors, proactivity, security
+
+### Added
+- Deep paginated sync for the remaining 16 catalog providers, plus real Pipedream Connect and Composio HTTP adapters.
+- Approval-gated external writes with remote read-back verification.
+- Multi-department Brain, live competing explanations, isolated Python sandbox, hybrid vector/FTS memory, and SSRF-safe funnel audit.
+- Two-way WhatsApp, SMS, iMessage, Slack, email, and executive voice approval.
+- Non-owner Postgres RLS role, fail-closed production secrets, distributed rate limits, SSRF fencing, and prompt-injection delimiters.
+
 ## 2026-12-24 — Phase 1 production core
 
 ### Fixed
