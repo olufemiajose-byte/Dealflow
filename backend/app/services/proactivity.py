@@ -37,7 +37,10 @@ TRIGGERS = [
     },
 ]
 
-DEFAULT_CONSENT = {"in_app": True, "email": False, "sms": False, "voice": False}
+DEFAULT_CONSENT = {
+    "in_app": True, "email": False, "sms": False, "voice": False,
+    "whatsapp": False, "imessage": False, "slack": False,
+}
 
 
 def _num(value: Any) -> float:
@@ -67,7 +70,10 @@ def update_settings(org_id: str, patch: dict) -> dict:
         """
         update proactive_settings
         set materiality_sms = %s, materiality_voice = %s, quiet_hours_start = %s,
-            quiet_hours_end = %s, timezone = %s, consent = %s, updated_at = now()
+            quiet_hours_end = %s, timezone = %s, consent = %s,
+            owner_phone = %s, owner_email = %s, owner_whatsapp = %s, owner_imessage = %s,
+            slack_webhook_url = %s, slack_channel = %s, email_webhook_url = %s, funnel_url = %s,
+            updated_at = now()
         where org_id = %s
         """,
         (
@@ -77,6 +83,14 @@ def update_settings(org_id: str, patch: dict) -> dict:
             patch.get("quiet_hours_end", current["quiet_hours_end"]),
             patch.get("timezone") or current.get("timezone") or "America/New_York",
             jsonb(consent),
+            patch.get("owner_phone", current.get("owner_phone")),
+            patch.get("owner_email", current.get("owner_email")),
+            patch.get("owner_whatsapp", current.get("owner_whatsapp")),
+            patch.get("owner_imessage", current.get("owner_imessage")),
+            patch.get("slack_webhook_url", current.get("slack_webhook_url")),
+            patch.get("slack_channel", current.get("slack_channel")),
+            patch.get("email_webhook_url", current.get("email_webhook_url")),
+            patch.get("funnel_url", current.get("funnel_url")),
             org_id,
         ),
     )
@@ -245,8 +259,14 @@ def _route(settings: dict, impact: float, quiet: bool) -> dict:
     if impact >= _num(settings.get("materiality_sms") or 10000):
         if consent.get("sms"):
             channels.append("sms")
+        if consent.get("whatsapp"):
+            channels.append("whatsapp")
+        if consent.get("imessage"):
+            channels.append("imessage")
         if consent.get("email"):
             channels.append("email")
+        if consent.get("slack"):
+            channels.append("slack")
     if impact >= _num(settings.get("materiality_voice") or 25000) and consent.get("voice"):
         channels.append("voice")
     delivered = ["in_app"] if "in_app" in channels or not channels else []
@@ -302,21 +322,35 @@ def _route_for_org(org_id: str, settings: dict, impact: float, quiet: bool) -> d
     return routing
 
 
+def _log_delivery(org_id: str, channel: str, status: str, detail: dict | None = None) -> None:
+    try:
+        execute(
+            "insert into delivery_log (org_id, channel, status, detail) values (%s, %s, %s, %s)",
+            (org_id, channel, status, jsonb(detail or {})),
+        )
+    except Exception:
+        pass
+
+
 def dispatch_escalation(org_id: str, settings: dict, brief: dict, routing: dict, quiet: bool) -> dict:
     """Send proactive alerts only through configured live providers. Never fake a sent status."""
-    from .telephony import TwilioConnector, is_mock, telephony_settings
+    from .channels import send_email, send_imessage_or_status, send_slack, send_sms, send_whatsapp
+    from .connector_engine import load_credentials
+    from .executive_voice import place_executive_call
 
     consent = settings.get("consent") or DEFAULT_CONSENT
     delivery = {"in_app": "sent"}
     channels = routing.get("channels") or ["in_app"]
     owner_phone = settings.get("owner_phone")
     owner_email = settings.get("owner_email")
+    owner_whatsapp = settings.get("owner_whatsapp") or owner_phone
+    owner_imessage = settings.get("owner_imessage") or owner_phone
     slack_url = settings.get("slack_webhook_url")
-    email_url = settings.get("email_webhook_url")
-    telephony_live = (not is_mock()) and bool(telephony_settings().get("from_number"))
+    text = brief.get("sms") or brief.get("discovered") or "DealFlow alert"
 
-    def _mark(channel: str, status: str) -> None:
+    def _mark(channel: str, status: str, detail: dict | None = None) -> None:
         delivery[channel] = status
+        _log_delivery(org_id, channel, status, detail)
 
     for name in channels:
         if name == "in_app":
@@ -324,57 +358,49 @@ def dispatch_escalation(org_id: str, settings: dict, brief: dict, routing: dict,
         if quiet:
             _mark(name, "skipped_quiet_hours")
             continue
-        if not consent.get(name if name != "voice" else "voice"):
+        if not consent.get(name):
             _mark(name, "skipped_no_consent")
             continue
-        if name in {"sms", "voice"}:
-            if not telephony_live:
-                _mark(name, "skipped_not_configured")
-                continue
-            if not owner_phone:
-                _mark(name, "skipped_not_configured")
-                continue
-            try:
-                connector = TwilioConnector()
-                if name == "sms":
-                    result = connector.send_sms(owner_phone, brief.get("sms") or brief.get("discovered") or "DealFlow alert")
-                else:
-                    result = connector.place_call(owner_phone)
-                if result.get("mock"):
+        try:
+            if name == "sms":
+                if not owner_phone:
                     _mark(name, "skipped_not_configured")
-                else:
-                    status = str(result.get("status") or "queued")
-                    _mark(name, "sent" if status in {"sent", "delivered", "queued", "initiated"} and status != "queued" else ("queued" if status in {"queued", "initiated", "accepted"} else status))
-                    if status in {"sent", "delivered"}:
-                        _mark(name, "sent")
-                    elif status in {"queued", "accepted", "initiated"}:
-                        _mark(name, "queued")
-            except Exception:
-                _mark(name, "skipped_not_configured")
-            continue
-        if name == "email":
-            if not email_url:
+                    continue
+                result = send_sms(owner_phone, text)
+            elif name == "whatsapp":
+                if not owner_whatsapp:
+                    _mark(name, "skipped_not_configured")
+                    continue
+                result = send_whatsapp(owner_whatsapp, text, load_credentials(org_id, "twilio"))
+            elif name == "imessage":
+                if not owner_imessage:
+                    _mark(name, "skipped_not_configured")
+                    continue
+                result = send_imessage_or_status(owner_imessage, text)
+            elif name == "voice":
+                result = place_executive_call(org_id, None, brief, None, respect_quiet_hours=False)
+                status = result.get("status") or ("queued" if result.get("ok") else "skipped_not_configured")
+                _mark(name, status if str(status).startswith("skipped_") or status in {"sent", "queued", "initiated"} else status, result)
+                continue
+            elif name == "email":
+                result = send_email(owner_email or "", "DealFlow executive brief", brief.get("discovered") or text)
+            elif name == "slack":
+                creds = load_credentials(org_id, "slack") or {}
+                result = send_slack(
+                    text,
+                    webhook_url=slack_url,
+                    token=creds.get("access_token") or creds.get("api_key") or creds.get("bot_token"),
+                    channel=settings.get("slack_channel") or creds.get("channel"),
+                )
+            else:
                 _mark(name, "skipped_not_configured")
                 continue
-            try:
-                import httpx
-                res = httpx.post(email_url, json={"to": owner_email, "brief": brief}, timeout=8.0)
-                _mark(name, "sent" if res.status_code < 300 else "queued")
-            except Exception:
-                _mark(name, "skipped_not_configured")
-            continue
-        if name == "slack":
-            if not slack_url:
-                _mark(name, "skipped_not_configured")
-                continue
-            try:
-                import httpx
-                res = httpx.post(slack_url, json={"text": brief.get("sms") or brief.get("discovered")}, timeout=8.0)
-                _mark(name, "sent" if res.status_code < 300 else "queued")
-            except Exception:
-                _mark(name, "skipped_not_configured")
-            continue
-        _mark(name, "skipped_not_configured")
+            status = result.get("status") or ("sent" if result.get("ok") else "not_configured")
+            if status == "not_configured":
+                status = "skipped_not_configured"
+            _mark(name, status, result)
+        except Exception as exc:
+            _mark(name, "skipped_not_configured", {"error": str(exc)})
 
     delivered = [name for name, status in delivery.items() if status in {"sent", "queued"}]
     skipped = {name: status for name, status in delivery.items() if str(status).startswith("skipped_")}

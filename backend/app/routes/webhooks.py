@@ -90,6 +90,12 @@ async def inbound_sms(request: Request):
     if not org_id:
         log.info("inbound sms rejected: destination number is not mapped to a workspace")
         return Response(content="<Response/>", media_type="text/xml")
+    channel = "whatsapp" if str(from_number).startswith("whatsapp:") or str(to_number).startswith("whatsapp:") else "sms"
+    from ..services.inbound import handle_inbound_command, is_owner_address
+    if is_owner_address(org_id, channel, from_number):
+        result = handle_inbound_command(org_id, channel, from_number, body)
+        safe = (result.get("reply") or "").replace("&", "and").replace("<", "").replace(">", "")
+        return Response(content=f"<Response><Message>{safe}</Message></Response>", media_type="text/xml")
     digits = re.sub(r"\D", "", from_number)[-10:]
     contact = q1(
         """
@@ -244,6 +250,93 @@ async def voice_bridge(request: Request):
     if request.method == "POST":
         await _twilio_form(request)
     return _twiml(_say("Connecting your DealFlow call.") + '<Pause length="1"/>')
+
+
+@router.api_route("/twilio/voice/executive", methods=["GET", "POST"])
+async def voice_executive(request: Request, org_id: str, escalation_id: str | None = None):
+    form = await _twilio_form(request) if request.method == "POST" else {}
+    from ..services.executive_voice import handle_voice_decision, spoken_brief
+    from ..services.proactivity import preview_brief
+    brief = preview_brief(org_id, None)
+    spoken = spoken_brief(brief.get("brief") or brief)
+    digits = form.get("Digits")
+    speech = form.get("SpeechResult")
+    if digits or speech:
+        result = handle_voice_decision(org_id, digits, speech, escalation_id or (brief.get("id") and str(brief.get("id"))))
+        if result.get("ok"):
+            return _twiml(_say(f"Recorded {result['decision']}. Goodbye.") + "<Hangup/>")
+        spoken = result.get("prompt") or spoken
+    action = f"{telephony_settings()['base_url']}/api/webhooks/twilio/voice/executive?org_id={org_id}"
+    if escalation_id:
+        action += f"&escalation_id={escalation_id}"
+    gather = f'<Gather input="dtmf speech" numDigits="1" action="{action}" method="POST" speechTimeout="auto">'
+    return _twiml(gather + _say(spoken) + "</Gather>" + _say("No decision was recorded. Goodbye.") + "<Hangup/>")
+
+
+@router.get("/meta/whatsapp")
+async def meta_whatsapp_verify(request: Request):
+    mode = request.query_params.get("hub.mode")
+    token = request.query_params.get("hub.verify_token")
+    challenge = request.query_params.get("hub.challenge")
+    expected = get_settings().app_secret
+    import os
+    expected = os.environ.get("META_WHATSAPP_VERIFY_TOKEN") or expected
+    if mode == "subscribe" and token == expected and challenge:
+        return Response(content=challenge, media_type="text/plain")
+    raise HTTPException(403, "WhatsApp webhook verification failed")
+
+
+@router.post("/meta/whatsapp")
+async def meta_whatsapp_inbound(request: Request):
+    import os
+    from ..services.channels import verify_meta_signature
+    from ..services.inbound import handle_inbound_command
+    payload = await request.body()
+    secret = os.environ.get("META_APP_SECRET") or ""
+    header = request.headers.get("X-Hub-Signature-256", "")
+    if secret and not verify_meta_signature(secret, payload, header):
+        raise HTTPException(403, "Invalid Meta WhatsApp signature")
+    if not secret:
+        raise HTTPException(503, "META_APP_SECRET is not configured")
+    body = json.loads(payload.decode("utf-8") or "{}")
+    for entry in body.get("entry") or []:
+        for change in entry.get("changes") or []:
+            value = change.get("value") or {}
+            phone_id = ((value.get("metadata") or {}).get("phone_number_id"))
+            for message in value.get("messages") or []:
+                text = ((message.get("text") or {}).get("body")) or ""
+                from_number = message.get("from") or ""
+                org = q1(
+                    "select org_id from proactive_settings where owner_whatsapp like %s limit 1",
+                    (f"%{from_number[-10:]}",),
+                )
+                if not org and phone_id:
+                    org = q1("select org_id from org_telephony limit 1")
+                if org:
+                    handle_inbound_command(str(org["org_id"]), "whatsapp", from_number, text)
+    return {"received": True}
+
+
+@router.post("/imessage")
+async def imessage_inbound(request: Request):
+    import os
+    from ..services.inbound import handle_inbound_command
+    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    expected = os.environ.get("IMESSAGE_BRIDGE_TOKEN") or ""
+    if not expected:
+        raise HTTPException(503, "iMessage bridge is not configured")
+    if token != expected:
+        raise HTTPException(403, "Invalid iMessage bridge token")
+    body = await request.json()
+    from_number = body.get("from") or body.get("number") or ""
+    text = body.get("body") or body.get("text") or ""
+    org = q1(
+        "select org_id from proactive_settings where owner_imessage like %s or owner_phone like %s limit 1",
+        (f"%{str(from_number)[-10:]}", f"%{str(from_number)[-10:]}"),
+    )
+    if not org:
+        return {"ok": False, "detail": "No workspace matched the sender."}
+    return handle_inbound_command(str(org["org_id"]), "imessage", from_number, text)
 
 
 # Stripe ------------------------------------------------------------------------

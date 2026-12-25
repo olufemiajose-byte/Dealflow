@@ -302,3 +302,119 @@ def evidence_from_records(records: list[dict], metrics: dict[str, Any] | None = 
     if metrics.get("collections") is not None and "collections_flat" not in evidence:
         evidence.setdefault("collections", metrics.get("collections"))
     return evidence
+
+
+def evidence_from_live_records(records: list[dict], metrics: dict | None = None, snapshot: dict | None = None) -> dict:
+    """Derive competing-explanation flags from live synced metrics, not only CSV labels."""
+    evidence = evidence_from_records(records, metrics)
+    snapshot = snapshot or {}
+    dated_apps: list[tuple[str, float]] = []
+    dated_sessions: list[tuple[str, float]] = []
+    dated_spend: list[tuple[str, float]] = []
+    dated_ctr: list[tuple[str, float]] = []
+    dated_collections: list[tuple[str, float]] = []
+    mobile_errors = False
+    for row in records:
+        payload = row.get("payload") or {}
+        kind = (row.get("record_type") or "").lower()
+        date = str(payload.get("date") or payload.get("created") or "")[:10]
+        if kind in {"analytics", "funnel", "application"}:
+            apps = payload.get("conversions") or payload.get("applications") or payload.get("ga4_applications")
+            if apps is not None:
+                dated_apps.append((date, float(apps)))
+            if payload.get("sessions") is not None:
+                dated_sessions.append((date, float(payload["sessions"])))
+            if str(payload.get("device") or "").lower() == "mobile" and payload.get("dropoff") and float(payload.get("dropoff") or 0) > 0.6:
+                mobile_errors = True
+        if kind in {"insight", "campaign"}:
+            if payload.get("spend") is not None:
+                dated_spend.append((date, float(payload.get("spend") or 0)))
+            if payload.get("ctr") is not None:
+                dated_ctr.append((date, float(payload.get("ctr") or 0)))
+        if kind in {"charge", "payment", "invoice"} and str(payload.get("status") or "").lower() in {"succeeded", "paid", ""}:
+            dated_collections.append((date, float(payload.get("amount") or 0)))
+        if payload.get("mobile_form_errors"):
+            mobile_errors = True
+    if "applications_before" not in evidence and len(dated_apps) >= 2:
+        ordered = sorted(dated_apps, key=lambda item: item[0])
+        mid = max(len(ordered) // 2, 1)
+        evidence["applications_before"] = sum(v for _, v in ordered[:mid])
+        evidence["applications_after"] = sum(v for _, v in ordered[mid:])
+    if dated_spend and "ad_spend_stable" not in evidence:
+        ordered = sorted(dated_spend, key=lambda item: item[0])
+        mid = max(len(ordered) // 2, 1)
+        before = sum(v for _, v in ordered[:mid]) or 1
+        after = sum(v for _, v in ordered[mid:])
+        evidence["ad_spend_stable"] = abs(after - before) / before < 0.08
+        evidence["ad_spend"] = before + after
+    if dated_ctr and "ad_ctr_drop" not in evidence and len(dated_ctr) >= 2:
+        ordered = sorted(dated_ctr, key=lambda item: item[0])
+        evidence["ad_ctr_drop"] = ordered[-1][1] < ordered[0][1] * 0.85
+    if dated_collections and "collections_flat" not in evidence:
+        ordered = sorted(dated_collections, key=lambda item: item[0])
+        mid = max(len(ordered) // 2, 1)
+        before = sum(v for _, v in ordered[:mid]) or 1
+        after = sum(v for _, v in ordered[mid:])
+        evidence["collections_flat"] = abs(after - before) / before < 0.05
+        evidence["collections_before"] = before
+        evidence["collections_after"] = after
+    if mobile_errors:
+        evidence["mobile_form_errors"] = True
+    finance = (snapshot.get("finance") or {})
+    acquisition = (snapshot.get("acquisition") or {})
+    revenue = (snapshot.get("revenue") or {})
+    if finance.get("net_collections") is not None:
+        evidence.setdefault("collections", finance.get("net_collections"))
+    if acquisition.get("ad_spend"):
+        evidence.setdefault("ad_spend", acquisition.get("ad_spend"))
+    if revenue.get("win_rate") is not None and "sales_conversion_drop" not in evidence:
+        evidence["sales_conversion_drop"] = float(revenue["win_rate"]) < 0.2
+    if dated_sessions and dated_apps:
+        evidence.setdefault("ga4_drop", True if evidence.get("applications_after") is not None and evidence.get("applications_before") and evidence["applications_after"] < evidence["applications_before"] * 0.85 else evidence.get("ga4_drop"))
+    return evidence
+
+
+def diagnose_from_live_metrics(evidence: dict, snapshot: dict | None = None) -> dict:
+    snapshot = snapshot or {}
+    diagnosis = diagnose_application_drop(evidence)
+    collections = float((snapshot.get("finance") or {}).get("net_collections") or evidence.get("collections") or 0)
+    failed = float((snapshot.get("finance") or {}).get("failed_payments") or 0)
+    ar_total = float((snapshot.get("finance") or {}).get("ar_total") or 0)
+    stalled = float((snapshot.get("revenue") or {}).get("stalled_value") or 0)
+    spend = float((snapshot.get("acquisition") or {}).get("ad_spend") or evidence.get("ad_spend") or 0)
+    hypotheses = list(diagnosis.get("hypotheses") or [])
+    hypotheses.append({
+        "statement": "Failed payments or aged receivables are suppressing cash.",
+        "status": "supported" if failed or ar_total else "unknown" if not (snapshot.get("finance") or {}).get("has_records") else "rejected",
+        "rank": 9,
+        "evidence": [{"failed_payments": failed, "ar_total": ar_total, "impact_low": failed, "impact_high": failed + ar_total}],
+        "impact_low": failed,
+        "impact_high": failed + ar_total,
+    })
+    hypotheses.append({
+        "statement": "Stalled pipeline follow-up is the binding revenue constraint.",
+        "status": "supported" if stalled else "unknown",
+        "rank": 10,
+        "evidence": [{"stalled_value": stalled, "impact_low": stalled * 0.1, "impact_high": stalled * 0.25}],
+        "impact_low": round(stalled * 0.1, 2),
+        "impact_high": round(stalled * 0.25, 2),
+    })
+    if diagnosis.get("binding_constraint") == "insufficient_evidence" and (failed or ar_total or stalled):
+        if failed + ar_total >= stalled * 0.25:
+            diagnosis["binding_constraint"] = "cash_ar_margin"
+            diagnosis["finding"] = (
+                f"Live finance records show ${failed:,.0f} failed payments and ${ar_total:,.0f} open receivables. "
+                "This cash constraint currently outranks an unisolated funnel explanation."
+            )
+            diagnosis["impact_low"] = failed
+            diagnosis["impact_high"] = failed + ar_total
+        elif stalled:
+            diagnosis["binding_constraint"] = "pipeline_follow_up"
+            diagnosis["finding"] = f"Live CRM records show ${stalled:,.0f} of stalled pipeline value."
+            diagnosis["impact_low"] = round(stalled * 0.1, 2)
+            diagnosis["impact_high"] = round(stalled * 0.25, 2)
+    diagnosis["hypotheses"] = hypotheses
+    diagnosis["live"] = True
+    diagnosis["collections"] = collections
+    diagnosis["ad_spend"] = spend
+    return diagnosis

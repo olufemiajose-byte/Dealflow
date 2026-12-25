@@ -100,6 +100,24 @@ services:
         sync: false
       - key: CALENDLY_CLIENT_SECRET
         sync: false
+      - key: PIPEDREAM_CLIENT_ID
+        sync: false
+      - key: PIPEDREAM_CLIENT_SECRET
+        sync: false
+      - key: PIPEDREAM_PROJECT_ID
+        sync: false
+      - key: COMPOSIO_API_KEY
+        sync: false
+      - key: META_WHATSAPP_TOKEN
+        sync: false
+      - key: META_WHATSAPP_PHONE_ID
+        sync: false
+      - key: IMESSAGE_BRIDGE_URL
+        sync: false
+      - key: IMESSAGE_BRIDGE_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
       - key: DATATREE_API_KEY
         sync: false
       - key: DATATREE_MOCK

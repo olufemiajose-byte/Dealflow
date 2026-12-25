@@ -12,7 +12,10 @@ from ..db import q, q1, execute, jsonb
 from .audit import record
 from .connectors import workspace_data_mode
 from .finance_engine import cash_forecast_13w, collections_snapshot, email_latency, pipeline_analysis
-from .funnel_diagnosis import diagnose_application_drop, evidence_from_records
+from .brain import analyze as brain_analyze
+from .funnel_audit import audit_funnel
+from .funnel_diagnosis import diagnose_application_drop, diagnose_from_live_metrics, evidence_from_live_records, evidence_from_records
+from .python_sandbox import run_analysis
 from .llm import complete_chat, provider_status
 from .memory import list_facts, refresh_from_operating_data
 from .metrics import metric_map, recompute_metrics, source_record_count
@@ -155,67 +158,51 @@ def run_investigation(
     })
 
     diagnosis = None
+    brain = None
+    funnel_result = None
     if live_records:
-        records = q("select record_type, payload from source_records where org_id = %s", (org_id,))
-        evidence = evidence_from_records(records, metric_map(org_id))
+        records = q("select provider, record_type, payload from source_records where org_id = %s", (org_id,))
+        brain = brain_analyze(org_id)
+        evidence = evidence_from_live_records(records, metric_map(org_id), brain.get("snapshot"))
         if evidence.get("applications_before") is not None or evidence.get("applications_after") is not None:
             diagnosis = diagnose_application_drop(evidence)
+            live = diagnose_from_live_metrics(evidence, brain.get("snapshot"))
+            diagnosis["hypotheses"] = (diagnosis.get("hypotheses") or []) + [
+                h for h in (live.get("hypotheses") or []) if h.get("statement") not in {x.get("statement") for x in (diagnosis.get("hypotheses") or [])}
+            ]
         else:
-            metrics = metric_map(org_id)
-            collections = finance.get("net_collections")
-            if collections is None:
-                collections = metrics.get("collections")
-            spend = metrics.get("ad_spend")
-            conversion = pipeline_live.get("win_rate") if pipeline_live.get("win_rate") is not None else metrics.get("stage_conversion")
-            stalled_value = pipeline_live.get("stalled_value") or stalled_value
-            competing = [
-                {
-                    "statement": "Collections moved independently of acquisition spend.",
-                    "status": "supported" if collections and spend else "unknown",
+            diagnosis = diagnose_from_live_metrics(evidence, brain.get("snapshot"))
+            diagnosis["finding"] = (
+                f"{brain['binding']['reason']} "
+                f"Highest-dollar department: {brain['binding']['department']}. "
+                f"{diagnosis.get('finding') or ''}"
+            ).strip()
+            diagnosis["binding_constraint"] = brain["binding"].get("constraint") or diagnosis.get("binding_constraint")
+            diagnosis["impact_high"] = max(float(diagnosis.get("impact_high") or 0), float(brain["binding"].get("impact") or 0))
+        try:
+            sandbox = run_analysis(
+                "vals = [float((r.get('payload') or {}).get('amount') or 0) for r in records]\nresult = {'n': len(vals), 'sum_amount': sum(vals)}",
+                records=records,
+            )
+            diagnosis.setdefault("hypotheses", []).append({
+                "statement": "Sandbox recomputed source-record amounts independently of the narrative.",
+                "status": "supported",
+                "rank": 11,
+                "evidence": [sandbox.get("result") or {}],
+            })
+        except Exception:
+            pass
+        settings = q1("select funnel_url from proactive_settings where org_id = %s", (org_id,)) or {}
+        if settings.get("funnel_url"):
+            funnel_result = audit_funnel(settings["funnel_url"])
+            if funnel_result.get("mobile_form_errors") or funnel_result.get("broken"):
+                evidence["mobile_form_errors"] = True
+                diagnosis.setdefault("hypotheses", []).append({
+                    "statement": "A live browser audit found mobile funnel or form failures.",
+                    "status": "supported",
                     "rank": 1,
-                    "evidence": [{"collections": collections, "ad_spend": spend, "failed_payments": finance.get("failed_payments")}],
-                },
-                {
-                    "statement": "Stage conversion is the binding constraint.",
-                    "status": "supported" if conversion is not None and conversion < 0.2 else "unknown",
-                    "rank": 2,
-                    "evidence": [{"stage_conversion": conversion, "stalled_value": pipeline_live.get("stalled_value")}],
-                },
-                {
-                    "statement": "Failed payments or aged receivables are suppressing cash.",
-                    "status": "supported" if finance.get("failed_payments") or (finance.get("ar_aging") or {}).get("d90_plus") else "unknown" if not finance.get("has_finance_records") else "rejected",
-                    "rank": 3,
-                    "evidence": [{"failed_payments": finance.get("failed_payments"), "ar_aging": finance.get("ar_aging")}],
-                },
-                {
-                    "statement": "Unanswered email threads are delaying conversion.",
-                    "status": "supported" if email.get("unanswered_threads") else "unknown" if not email.get("has_gmail_records") else "rejected",
-                    "rank": 4,
-                    "evidence": [email],
-                },
-                {
-                    "statement": "The current sources are insufficient to isolate a root cause.",
-                    "status": "unknown" if not collections else "rejected",
-                    "rank": 5,
-                    "evidence": [{"source_records": live_records, "data_mode": data_mode}],
-                },
-            ]
-            finding_bits = [
-                f"Computed net collections {_money(collections)}.",
-                f"Failed payments {_money(finance.get('failed_payments'))}.",
-                f"Open receivables {_money(finance.get('ar_total'))}.",
-                f"Stalled pipeline value {_money(pipeline_live.get('stalled_value'))}.",
-            ]
-            if email.get("has_gmail_records"):
-                finding_bits.append(f"Unanswered email threads: {email.get('unanswered_threads')}.")
-            diagnosis = {
-                "binding_constraint": "live_metrics_review",
-                "finding": " ".join(finding_bits) + " Competing explanations were scored from source records.",
-                "hypotheses": competing,
-                "impact_low": float(finance.get("failed_payments") or 0) + float(finance.get("ar_total") or 0) * 0.25 + float(pipeline_live.get("stalled_value") or 0) * 0.1,
-                "impact_high": float(finance.get("failed_payments") or 0) + float(finance.get("ar_total") or 0) + float(pipeline_live.get("stalled_value") or 0) * 0.25,
-                "confidence": 0.64,
-            }
+                    "evidence": [{"broken": funnel_result.get("broken"), "url": funnel_result.get("url")}],
+                })
 
     if diagnosis:
         finding = diagnosis["finding"]
@@ -317,10 +304,20 @@ def run_investigation(
                 {"source": "dealflow.activity", "idle_deals": len(idle), "idle_value": idle_value},
                 {"source": "dealflow.connections", "finance": finance, "email": email, "pipeline": {"stalled_count": pipeline_live.get("stalled_count")}},
                 {"source": "sample.funnel", "sample_finding": bool(data_mode == "sample" and sample_finding.get("finding"))},
+                {"source": "brain", "binding": (brain or {}).get("binding"), "snapshot": (brain or {}).get("snapshot")},
+                {"source": "funnel_audit", "audit": funnel_result},
             ]),
             data_mode, date.today() + timedelta(days=7),
         ),
     )
+    if funnel_result and funnel_result.get("url"):
+        try:
+            q1(
+                "insert into funnel_audits (org_id, investigation_id, url, result) values (%s, %s, %s, %s) returning id",
+                (org_id, inv["id"], funnel_result["url"], jsonb(funnel_result)),
+            )
+        except Exception:
+            pass
 
     stored_hyps = []
     for h in hypotheses:

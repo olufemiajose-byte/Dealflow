@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from .security import assert_public_http_url
 from .untrusted import is_public_http_url, sanitize_untrusted
 
 MAX_BYTES = 400_000
@@ -33,8 +34,10 @@ def analyze_url(url: str) -> dict:
         return {"ok": False, "error": "A website URL is required."}
     if not raw.startswith("http"):
         raw = "https://" + raw
-    if not is_public_http_url(raw):
-        return {"ok": False, "error": "Only public http(s) URLs can be inspected."}
+    try:
+        raw = assert_public_http_url(raw)
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
     host = urlparse(raw).hostname or ""
     if not _resolved_public(host):
         return {"ok": False, "error": "The host resolves to a private or blocked address."}

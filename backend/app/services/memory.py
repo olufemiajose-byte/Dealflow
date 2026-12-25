@@ -3,7 +3,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..db import q, q1, jsonb
+from ..db import q, q1, jsonb, execute
+from .embeddings import cosine, embed_text
 
 
 def upsert_fact(
@@ -14,7 +15,7 @@ def upsert_fact(
     confidence: float,
     permission_scope: str = "org",
 ) -> dict:
-    return q1(
+    row = q1(
         """
         insert into company_facts (org_id, fact_key, fact_value, source, confidence, permission_scope, observed_at)
         values (%s, %s, %s, %s, %s, %s, now())
@@ -28,6 +29,12 @@ def upsert_fact(
         """,
         (org_id, fact_key, jsonb(fact_value), source, confidence, permission_scope),
     )
+    try:
+        vec, _model = embed_text(f"{fact_key} {fact_value}")
+        execute("update company_facts set embedding = %s where org_id = %s and fact_key = %s", (jsonb(vec), org_id, fact_key))
+    except Exception:
+        pass
+    return row
 
 
 def list_facts(org_id: str) -> list[dict]:
@@ -35,6 +42,28 @@ def list_facts(org_id: str) -> list[dict]:
         "select * from company_facts where org_id = %s order by fact_key",
         (org_id,),
     )
+
+
+def search_facts(org_id: str, query: str, limit: int = 8) -> list[dict]:
+    facts = list_facts(org_id)
+    if not query.strip():
+        return facts[:limit]
+    query_vec, _ = embed_text(query)
+    scored = []
+    for fact in facts:
+        vec = fact.get("embedding")
+        if isinstance(vec, str):
+            try:
+                import json
+                vec = json.loads(vec)
+            except Exception:
+                vec = None
+        if not isinstance(vec, list):
+            vec, _ = embed_text(f"{fact.get('fact_key')} {fact.get('fact_value')}")
+        lexical = 1.0 if query.lower() in str(fact.get("fact_key") or "").lower() or query.lower() in str(fact.get("fact_value") or "").lower() else 0.0
+        scored.append({**fact, "hybrid": 0.6 * cosine(query_vec, vec) + 0.4 * lexical})
+    scored.sort(key=lambda item: item["hybrid"], reverse=True)
+    return scored[:limit]
 
 
 def refresh_from_operating_data(org_id: str) -> list[dict]:

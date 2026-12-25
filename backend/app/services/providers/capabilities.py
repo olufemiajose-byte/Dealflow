@@ -1,7 +1,13 @@
 """Honest capability reporting. Auth is not the same as deep sync."""
 from __future__ import annotations
 
-DEEP_SYNC = {"stripe", "hubspot", "quickbooks", "gmail"}
+DEEP_SYNC = {
+    "stripe", "hubspot", "quickbooks", "gmail",
+    "meta_ads", "google_ads", "ga4", "posthog",
+    "gohighlevel", "salesforce", "close", "whop", "xero",
+    "slack", "outlook", "twilio", "notion", "calendly",
+    "google_drive", "google_calendar",
+}
 API_KEY_AUTH = {
     "stripe", "hubspot", "gohighlevel", "close", "posthog", "slack", "whop", "twilio",
 }
@@ -13,7 +19,7 @@ CSV_IMPORT = {
     "stripe", "quickbooks", "xero", "hubspot", "gohighlevel", "close", "salesforce",
     "gmail", "outlook",
 }
-SHALLOW_SYNC = {"close", "posthog"}
+SHALLOW_SYNC: set[str] = set()
 
 
 def provider_capability(provider: str) -> dict:

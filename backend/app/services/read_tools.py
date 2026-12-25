@@ -4,9 +4,11 @@ from __future__ import annotations
 from typing import Any
 
 from ..db import q
+from .brain import analyze as brain_analyze
 from .finance_engine import pipeline_analysis, run_finance_metrics
 from .knowledge import search
-from .memory import list_facts
+from .memory import list_facts, search_facts
+from .python_sandbox import SandboxError, run_analysis
 
 READ_TOOL_NAMES = {
     "query_source_records",
@@ -14,6 +16,8 @@ READ_TOOL_NAMES = {
     "run_pipeline_analysis",
     "get_company_memory",
     "search_knowledge",
+    "run_python_analysis",
+    "run_brain_analysis",
 }
 
 READ_TOOLS = [
@@ -54,6 +58,20 @@ READ_TOOLS = [
             "required": ["query"],
         },
     },
+    {
+        "name": "run_python_analysis",
+        "description": "Run isolated Python math over this org's source_records. No network, filesystem, or imports outside the allowlist.",
+        "input_schema": {
+            "type": "object",
+            "properties": {"code": {"type": "string"}},
+            "required": ["code"],
+        },
+    },
+    {
+        "name": "run_brain_analysis",
+        "description": "Cross-check Finance, Revenue, Acquisition, and Operations and return the highest-dollar binding constraint.",
+        "input_schema": {"type": "object", "properties": {}},
+    },
 ]
 
 
@@ -93,7 +111,19 @@ def execute_read_tool(org_id: str, name: str, arguments: dict | None = None) -> 
     if name == "run_pipeline_analysis":
         return pipeline_analysis(org_id)
     if name == "get_company_memory":
-        return {"facts": list_facts(org_id)}
+        query = str(arguments.get("query") or "")
+        return {"facts": search_facts(org_id, query) if query else list_facts(org_id)}
     if name == "search_knowledge":
         return {"items": search(org_id, str(arguments.get("query") or ""), int(arguments.get("limit") or 8))}
+    if name == "run_python_analysis":
+        records = q(
+            "select provider, record_type, payload from source_records where org_id = %s",
+            (org_id,),
+        )
+        try:
+            return run_analysis(str(arguments.get("code") or "result = {'n': len(records)}"), records=records)
+        except SandboxError as exc:
+            return {"ok": False, "error": str(exc)}
+    if name == "run_brain_analysis":
+        return brain_analyze(org_id)
     raise ValueError(f"Unknown read tool: {name}")

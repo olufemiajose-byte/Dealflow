@@ -69,6 +69,10 @@ def _channel_status(org_id: str) -> dict:
             "status": "connected" if "twilio" in connected else "not_connected",
             "detail": "Voice uses Twilio." if "twilio" in connected else "Twilio is not connected. Voice escalation cannot be placed.",
         },
+        "imessage": {
+            "status": "connected" if __import__("os").environ.get("IMESSAGE_BRIDGE_URL") and __import__("os").environ.get("IMESSAGE_BRIDGE_TOKEN") else "not_configured",
+            "detail": "iMessage bridge is configured." if __import__("os").environ.get("IMESSAGE_BRIDGE_URL") else "iMessage bridge is not configured.",
+        },
     }
 
 

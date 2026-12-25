@@ -33,7 +33,7 @@ def callback_url(provider: str) -> str:
 def _env_ready(item: dict) -> tuple[bool, list[str]]:
     missing = [name for name in item.get("oauth_env") or [] if not os.environ.get(name)]
     adapter_ready = bool(
-        (os.environ.get("PIPEDREAM_CLIENT_ID") and os.environ.get("PIPEDREAM_CLIENT_SECRET"))
+        (os.environ.get("PIPEDREAM_CLIENT_ID") and os.environ.get("PIPEDREAM_CLIENT_SECRET") and os.environ.get("PIPEDREAM_PROJECT_ID"))
         or os.environ.get("COMPOSIO_API_KEY")
     )
     if missing and adapter_ready:
@@ -162,6 +162,7 @@ def load_credentials(org_id: str, provider: str) -> dict | None:
     )
     if not row:
         return None
+    record(org_id, None, "credential.accessed", {"provider": provider})
     return json.loads(decrypt_secret(row["ciphertext"]))
 
 
@@ -251,11 +252,16 @@ def connect_api_key(org_id: str, user_id: str, provider: str, api_key: str, extr
 
 
 def adapter_status() -> dict:
+    from .providers.composio import composio_configured, missing_composio_env
+    from .providers.pipedream import missing_pipedream_env
+    pipedream_ready = bool(os.environ.get("PIPEDREAM_CLIENT_ID") and os.environ.get("PIPEDREAM_CLIENT_SECRET"))
     return {
-        "pipedream_configured": bool(os.environ.get("PIPEDREAM_CLIENT_ID") and os.environ.get("PIPEDREAM_CLIENT_SECRET")),
-        "composio_configured": bool(os.environ.get("COMPOSIO_API_KEY")),
-        "pipedream_missing": [name for name in ("PIPEDREAM_CLIENT_ID", "PIPEDREAM_CLIENT_SECRET") if not os.environ.get(name)],
-        "composio_missing": [] if os.environ.get("COMPOSIO_API_KEY") else ["COMPOSIO_API_KEY"],
+        "pipedream_configured": pipedream_ready,
+        "composio_configured": composio_configured(),
+        "pipedream_missing": missing_pipedream_env() if not pipedream_ready else (
+            [] if os.environ.get("PIPEDREAM_PROJECT_ID") else ["PIPEDREAM_PROJECT_ID"]
+        ),
+        "composio_missing": missing_composio_env(),
     }
 
 
@@ -297,20 +303,17 @@ def adapter_start(org_id: str, user_id: str, provider: str, adapter: str) -> dic
         (state, org_id, user_id, provider, redirect, datetime.now(timezone.utc) + timedelta(minutes=15)),
     )
     if adapter == "pipedream":
-        url = (
-            "https://pipedream.com/_static/connect.html?"
-            + urlencode({
-                "app": provider,
-                "oauthAppId": os.environ.get("PIPEDREAM_CLIENT_ID", ""),
-                "state": state,
-                "redirect_uri": redirect,
-            })
-        )
+        from .providers.pipedream import create_connect_session
+        session = create_connect_session(f"{org_id}:{user_id}", provider, redirect)
+        if not session.get("ok"):
+            return {**session, "simulated": False, "adapter": "pipedream", "provider": provider, "callback_url": redirect, "state": state}
+        url = session["authorize_url"]
     else:
-        url = (
-            "https://backend.composio.dev/api/v1/connectedAccounts?"
-            + urlencode({"provider": provider, "state": state, "redirect_uri": redirect})
-        )
+        from .providers.composio import create_connect_session
+        session = create_connect_session(f"{org_id}:{user_id}", provider, redirect)
+        if not session.get("ok"):
+            return {**session, "simulated": False, "adapter": "composio", "provider": provider, "callback_url": redirect, "state": state}
+        url = session["authorize_url"]
     return {
         "ok": True,
         "simulated": False,
@@ -318,6 +321,7 @@ def adapter_start(org_id: str, user_id: str, provider: str, adapter: str) -> dic
         "authorize_url": url,
         "state": state,
         "callback_url": redirect,
+        "connect": session,
     }
 
 
@@ -372,13 +376,33 @@ def oauth_start(org_id: str, user_id: str, provider: str, adapter: str | None = 
             params["scope"] = "openid email profile https://www.googleapis.com/auth/adwords"
         else:
             params["scope"] = "openid email profile"
+    if provider == "gmail":
+        params["scope"] = (
+            "openid email profile https://www.googleapis.com/auth/gmail.readonly "
+            "https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.send"
+        )
     if provider == "hubspot":
-        params["scope"] = "crm.objects.contacts.read crm.objects.deals.read crm.objects.owners.read crm.schemas.deals.read sales-email-read"
+        params["scope"] = (
+            "crm.objects.contacts.read crm.objects.contacts.write crm.objects.deals.read crm.objects.deals.write "
+            "crm.objects.owners.read crm.schemas.deals.read sales-email-read"
+        )
     if provider == "quickbooks":
         params["scope"] = "com.intuit.quickbooks.accounting"
+    if provider == "xero":
+        params["scope"] = "openid profile email accounting.transactions accounting.reports.read accounting.contacts.read offline_access"
+    if provider == "salesforce":
+        params["scope"] = "api refresh_token"
+    if provider == "meta_ads":
+        params["scope"] = "ads_read ads_management business_management"
+    if provider == "outlook":
+        params["scope"] = "offline_access User.Read Mail.Read Mail.ReadWrite Mail.Send Calendars.Read"
+    if provider == "slack":
+        params["scope"] = "channels:read channels:history groups:read groups:history chat:write users:read"
+    if provider == "notion":
+        params["owner"] = "user"
+    if provider == "calendly":
+        params["scope"] = "default"
     url = f"{OAUTH_AUTHORIZE[provider]}?{urlencode(params)}"
-    if os.environ.get("COMPOSIO_API_KEY") and not client_id:
-        url = f"https://backend.composio.dev/api/v1/connectedAccounts?provider={provider}&state={state}"
     return {"ok": True, "authorize_url": url, "state": state, "callback_url": redirect, "simulated": False}
 
 
@@ -578,49 +602,8 @@ def sync_connection(org_id: str, user_id: str, provider: str) -> dict:
 
 
 def _fetch_provider_records(provider: str, creds: dict, cursor: dict | None = None) -> tuple[list[dict], dict]:
-    from .providers.gmail import fetch_gmail_records
-    from .providers.hubspot import fetch_hubspot_records
-    from .providers.quickbooks import fetch_quickbooks_records
-    from .providers.stripe import fetch_stripe_records
-
-    if provider == "stripe":
-        return fetch_stripe_records(creds, cursor)
-    if provider == "hubspot":
-        return fetch_hubspot_records(creds, cursor)
-    if provider == "quickbooks":
-        return fetch_quickbooks_records(creds, cursor)
-    if provider == "gmail":
-        return fetch_gmail_records(creds, cursor)
-
-    api_key = creds.get("api_key") or creds.get("access_token")
-    if not api_key:
-        return [], cursor or {}
-    headers = {"Authorization": f"Bearer {api_key}"}
-    url = None
-    auth = None
-    if provider == "close":
-        url = "https://api.close.com/api/v1/lead/?_limit=20"
-        auth = (api_key, "")
-        headers = {}
-    elif provider == "posthog":
-        url = "https://app.posthog.com/api/projects/"
-    else:
-        return [], cursor or {}
-    last_error = None
-    for attempt in range(3):
-        try:
-            with httpx.Client(timeout=VERIFY_TIMEOUT) as client:
-                res = client.get(url, headers=headers, auth=auth)
-            if res.status_code == 429:
-                last_error = "rate_limited"
-                continue
-            if res.status_code >= 400:
-                raise HTTPException(502, f"Provider sync returned {res.status_code}")
-            body = res.json()
-            return _normalize_sync(provider, body), cursor or {}
-        except httpx.HTTPError as exc:
-            last_error = exc.__class__.__name__
-    raise HTTPException(502, f"Provider sync failed after retries: {last_error}")
+    from .providers.registry import fetch_provider_records
+    return fetch_provider_records(provider, creds, cursor)
 
 
 def _normalize_sync(provider: str, body: Any) -> list[dict]:

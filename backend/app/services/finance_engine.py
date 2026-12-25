@@ -11,7 +11,7 @@ from typing import Any
 from ..db import q
 
 FINANCE_PROVIDERS = {
-    "stripe", "quickbooks", "xero", "csv_stripe", "csv_invoice", "csv_pnl", "csv_quickbooks",
+    "stripe", "quickbooks", "xero", "whop", "csv_stripe", "csv_invoice", "csv_pnl", "csv_quickbooks",
 }
 CRM_PROVIDERS = {
     "hubspot", "gohighlevel", "close", "salesforce", "csv_crm",
@@ -253,7 +253,7 @@ def cash_forecast_13w(org_id: str, records: list[dict] | None = None) -> dict:
                 "A numeric 13-week cash forecast requires accounting, bank, or payment records. "
                 "Connect Stripe or QuickBooks, or import a finance CSV, then run this playbook again."
             ),
-            "missing": ["stripe_charges_or_payouts", "quickbooks_invoices_or_pnl", "csv_finance_snapshot"],
+            "missing": ["stripe_charges_or_payouts", "quickbooks_invoices_or_pnl", "xero_invoices", "whop_payments", "csv_finance_snapshot"],
             "weeks": [],
         }
     snap = collections_snapshot(org_id, records)

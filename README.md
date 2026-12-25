@@ -87,8 +87,8 @@ cd backend && python -m app.jobs.nightly
 
 ## Security posture
 
-- RLS on every tenant table, scoped to the caller's organization through `auth.uid()`. `backend/tests/test_rls_cross_tenant.py` proves org B cannot read or write org A from a non-owner role.
-- The backend service connection additionally scopes every query by `org_id` in application code.
+- RLS on every tenant table, scoped to the caller's organization through `auth.uid()` or `app.org_id`. `backend/tests/test_rls_cross_tenant.py` proves org B cannot read or write org A from a non-owner role.
+- The API connection uses `SET LOCAL ROLE dealflow_app` so table-owner bypass is closed. Apply `migrations/012_phase2_brain_security.sql` before starting Phase 2.
 - All secrets live in env vars; the frontend receives only the auth mode, Supabase URL and anon key, Mapbox public token, and frontend Sentry DSN via `/api/config`.
 - Pydantic validation on every endpoint, sliding-window rate limits per IP and per user (stricter on AI routes), security headers, structured JSON logging, per-user daily AI token metering.
 

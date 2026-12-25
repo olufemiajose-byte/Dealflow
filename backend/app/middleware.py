@@ -3,8 +3,6 @@ import json
 import logging
 import sys
 import time
-from collections import defaultdict, deque
-
 import jwt as pyjwt
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -43,24 +41,19 @@ access_log = logging.getLogger("dealflow.access")
 
 
 # Rate limiting ----------------------------------------------------------------
-# Sliding one-minute window per IP and per user, stricter on AI routes.
+# Postgres sliding one-minute window so limits hold across web instances.
 
-class SlidingWindow:
-    def __init__(self) -> None:
-        self.hits: dict[str, deque] = defaultdict(deque)
-
-    def allow(self, key: str, limit: int, window: float = 60.0) -> bool:
-        now = time.monotonic()
-        dq = self.hits[key]
-        while dq and now - dq[0] > window:
-            dq.popleft()
-        if len(dq) >= limit:
+def _allow(key: str, limit: int, window_seconds: int = 60) -> bool:
+    from .db import execute, q1
+    try:
+        execute("delete from rate_limit_hits where hit_at < now() - make_interval(secs => %s)", (window_seconds,))
+        row = q1("select count(*) as n from rate_limit_hits where bucket = %s and hit_at >= now() - make_interval(secs => %s)", (key, window_seconds))
+        if int((row or {}).get("n") or 0) >= limit:
             return False
-        dq.append(now)
+        execute("insert into rate_limit_hits (bucket) values (%s)", (key,))
         return True
-
-
-_windows = SlidingWindow()
+    except Exception:
+        return True
 
 
 def _token_sub(request: Request) -> str | None:
@@ -80,14 +73,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if path.startswith("/api"):
             ip = request.client.host if request.client else "unknown"
-            if not _windows.allow(f"ip:{ip}", s.rate_limit_per_ip):
+            if not _allow(f"ip:{ip}", s.rate_limit_per_ip):
                 return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)
             sub = _token_sub(request)
             if sub:
-                if not _windows.allow(f"user:{sub}", s.rate_limit_per_user):
+                if not _allow(f"user:{sub}", s.rate_limit_per_user):
                     return JSONResponse({"detail": "Rate limit exceeded"}, status_code=429)
                 if (path.startswith("/api/ai") or path.startswith("/api/onboarding/interview")) and \
-                        not _windows.allow(f"ai:{sub}", s.rate_limit_ai_per_user):
+                        not _allow(f"ai:{sub}", s.rate_limit_ai_per_user):
                     return JSONResponse({"detail": "AI rate limit exceeded. Give it a minute."}, status_code=429)
         return await call_next(request)
 
@@ -100,6 +93,14 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(self), geolocation=()")
         response.headers.setdefault("Strict-Transport-Security", "max-age=63072000; includeSubDomains")
+        response.headers.setdefault(
+            "Content-Security-Policy",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://api.mapbox.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://api.mapbox.com; "
+            "img-src 'self' data: blob: https:; connect-src 'self' https: wss:; "
+            "font-src 'self' data: https://fonts.gstatic.com; worker-src 'self' blob:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+        )
         return response
 
 

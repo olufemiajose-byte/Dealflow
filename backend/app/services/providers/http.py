@@ -19,13 +19,16 @@ def request_json(
     auth: tuple | None = None,
     params: dict | None = None,
     data: dict | None = None,
+    json: dict | list | None = None,
     retries: int = 3,
 ) -> Any:
     last_error = None
     for attempt in range(retries):
         try:
             with httpx.Client(timeout=TIMEOUT) as client:
-                res = client.request(method, url, headers=headers, auth=auth, params=params, data=data)
+                res = client.request(
+                    method, url, headers=headers, auth=auth, params=params, data=data, json=json,
+                )
             if res.status_code == 429:
                 last_error = "rate_limited"
                 time.sleep(0.4 * (attempt + 1))
