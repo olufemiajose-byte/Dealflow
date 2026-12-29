@@ -94,6 +94,15 @@ class Settings(BaseSettings):
     calendly_client_id: str = ""
     calendly_client_secret: str = ""
 
+    # Two-way proactivity
+    meta_whatsapp_token: str = ""
+    meta_whatsapp_phone_id: str = ""
+    meta_whatsapp_verify_token: str = ""
+    imessage_bridge_url: str = ""
+    imessage_bridge_token: str = ""
+    resend_api_key: str = ""
+    email_from: str = ""
+
     # Rate limits (requests per minute)
     rate_limit_per_ip: int = 240
     rate_limit_per_user: int = 120

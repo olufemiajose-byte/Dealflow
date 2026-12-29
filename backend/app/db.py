@@ -49,7 +49,11 @@ def apply_rls(conn, org_id: str | None = None, system: bool | None = None) -> No
     """Become the restricted role and bind the tenant for this transaction."""
     try:
         conn.execute("SET LOCAL ROLE dealflow_app")
-    except Exception:
+    except Exception as exc:
+        if get_settings().app_env.lower() == "production":
+            raise RuntimeError(
+                "Failed to assume dealflow_app role; refusing to continue as table owner"
+            ) from exc
         return
     use_system = _system.get() if system is None else system
     bound = org_id if org_id is not None else _org_id.get()
