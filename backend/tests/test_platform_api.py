@@ -72,7 +72,8 @@ def test_public_funnel_and_auth_platform(client):
     body = checkout.json()
     assert body["configured"] is False
     assert body["url"] is None
-    assert "Stripe billing keys are configured" in body["message"]
+    assert "Whop" in body["message"]
+    assert "billing is configured" in body["message"]
     assert "application" in body["message"].lower()
 
     headers = _signup(client)

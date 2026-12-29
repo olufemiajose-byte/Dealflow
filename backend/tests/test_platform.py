@@ -174,7 +174,10 @@ def test_membership_checkout_unconfigured_is_honest():
     result = create_membership_checkout(application["id"], email)
     assert result["configured"] is False
     assert result["url"] is None
+    assert result["configured"] is False
+    assert result["url"] is None
     assert result["message"] == UNCONFIGURED_MESSAGE
+    assert "Whop" in result["message"]
 
 
 def test_cross_tenant_investigation_isolation(tenant):
