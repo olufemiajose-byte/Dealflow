@@ -1,6 +1,6 @@
 // Signed-in shell. Thin full-width header, no left sidebar.
 // Navigation: Intelligence | Work | Connections | Academy | Network | Membership.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useSession } from "../store";
 import BrandMark from "./BrandMark";
@@ -25,6 +25,22 @@ export default function Layout() {
   const isAgentHome = pathname === "/" || pathname === "/intelligence";
   const hideFab = ["/", "/intelligence", "/work", "/connections", "/academy", "/network", "/membership"].includes(pathname);
   const initials = (user?.full_name || "?").split(" ").map((w: string) => w[0]).slice(0, 2).join("");
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setNavOpen(false);
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
+    setNavOpen(false);
+    setMenuOpen(false);
+  }, [pathname]);
 
   return (
     <div className="app-shell app-shell-header">
@@ -68,13 +84,23 @@ export default function Layout() {
           <button
             type="button"
             className="ghost small mobile-menu-btn"
-            aria-label="Open navigation"
+            aria-label={navOpen ? "Close navigation" : "Open navigation"}
+            aria-expanded={navOpen}
             onClick={() => setNavOpen((v) => !v)}
           >
-            Menu
+            {navOpen ? "Close" : "Menu"}
           </button>
         </div>
       </header>
+
+      {navOpen && (
+        <button
+          type="button"
+          className="app-nav-backdrop"
+          aria-label="Close navigation"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
 
       <div className="app-content">
         <main className={`main${isAgentHome ? " main-workspace" : ""}`}>

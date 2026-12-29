@@ -1,6 +1,6 @@
 /* Public conversion funnel. Obsidian canvas, warm ivory type, editorial composition. */
 
-html, body, #root { overflow-x: hidden; }
+html, body, #root { overflow-x: clip; }
 
 .funnel-shell {
   overflow-x: clip;
@@ -1421,4 +1421,83 @@ html, body, #root { overflow-x: hidden; }
   .phase-rail {
     grid-template-columns: 1fr;
   }
+}
+
+@media (min-width: 1280px) {
+  .funnel-hero,
+  .funnel-section,
+  .funnel-page {
+    width: min(1080px, calc(100% - 12vw));
+  }
+  .funnel-hero h1 { max-width: 12ch; }
+  .funnel-caption,
+  .justify-lead,
+  .funnel-close h2 { max-width: 42rem; margin-left: auto; margin-right: auto; }
+}
+
+@media (min-width: 1920px) {
+  .funnel-hero,
+  .funnel-section,
+  .funnel-page {
+    width: min(1120px, calc(100% - 18vw));
+  }
+  .funnel-shell .public-top { padding-left: max(6vw, calc((100% - 1120px) / 2)); padding-right: max(6vw, calc((100% - 1120px) / 2)); }
+}
+
+@media (max-width: 900px) {
+  .funnel-shell {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  }
+  .funnel-shell .public-top {
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 16px 14px;
+  }
+  .funnel-hero,
+  .funnel-section,
+  .funnel-page {
+    width: min(1120px, calc(100% - 32px));
+  }
+  .funnel-hero { padding: 28px 0 24px; gap: 22px; }
+  .funnel-hero h1 {
+    font-size: clamp(32px, 9vw, 42px);
+    max-width: none;
+  }
+  .funnel-hero .funnel-subhead { font-size: 16px; }
+  .funnel-section { padding: 40px 0; }
+  .funnel-section h2 { font-size: clamp(26px, 7vw, 34px); }
+  .concierge-ask input { font-size: 16px; }
+  .concierge-tab,
+  .evidence-toggle,
+  .usecase-video-tabs button,
+  .video-play {
+    min-height: 44px;
+  }
+  .concierge-tabs { overflow-x: auto; }
+  .membership-card,
+  .apply-card { width: 100%; }
+  .gfx-hub svg { min-height: 180px; }
+  .hub-logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .funnel-mobile-cta {
+    display: flex;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: rgba(8, 8, 10, 0.94);
+    border-top: 1px solid rgba(244, 241, 234, 0.10);
+  }
+  .funnel-mobile-cta .public-btn {
+    flex: 1;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .public-foot { padding-bottom: 18px; }
+}
+
+@media (max-width: 430px) {
+  .funnel-cta-row { flex-direction: column; align-items: stretch; }
+  .funnel-cta-row .public-btn { justify-content: center; }
+  .concierge-frame-greeting { font-size: 24px; }
 }

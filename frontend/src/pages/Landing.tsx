@@ -337,18 +337,28 @@ function WalkthroughRow({
 
 export default function Landing() {
   const [demoId, setDemoId] = useState<(typeof DEMOS)[number]["id"]>("roofing");
+  const [navOpen, setNavOpen] = useState(false);
 
   return (
     <div className="public-shell funnel-shell">
       <header className="public-top">
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
-        <nav className="public-nav">
-          <a href="#capabilities">Capabilities</a>
-          <a href="#use-cases">Use Cases</a>
-          <a href="#membership">Membership</a>
-          <Link to="/diagnostic">Diagnostic</Link>
-          <Link to="/apply">Apply</Link>
-          <Link to="/login">Member access</Link>
+        <button
+          type="button"
+          className="public-menu-btn"
+          aria-expanded={navOpen}
+          aria-label={navOpen ? "Close menu" : "Open menu"}
+          onClick={() => setNavOpen((v) => !v)}
+        >
+          {navOpen ? "Close" : "Menu"}
+        </button>
+        <nav className={`public-nav${navOpen ? " open" : ""}`}>
+          <a href="#capabilities" onClick={() => setNavOpen(false)}>Capabilities</a>
+          <a href="#use-cases" onClick={() => setNavOpen(false)}>Use Cases</a>
+          <a href="#membership" onClick={() => setNavOpen(false)}>Membership</a>
+          <Link to="/diagnostic" onClick={() => setNavOpen(false)}>Diagnostic</Link>
+          <Link to="/apply" onClick={() => setNavOpen(false)}>Apply</Link>
+          <Link to="/login" onClick={() => setNavOpen(false)}>Member access</Link>
         </nav>
       </header>
 
@@ -829,6 +839,11 @@ export default function Landing() {
         <span>DealFlow. Understand the business. Identify what needs improvement. Implement the work.</span>
         <span>Membership admission is selective. Outcomes are published only when verified and consented.</span>
       </footer>
+
+      <div className="funnel-mobile-cta">
+        <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
+        <Link to="/apply" className="public-btn">Apply</Link>
+      </div>
     </div>
   );
 }
