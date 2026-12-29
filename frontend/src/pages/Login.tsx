@@ -139,7 +139,7 @@ export default function Login() {
           <p className="login-note">Sample workspace data is labeled. It is not a live member company.</p>
         )}
         <p className="login-apply">
-          Prospective member? <Link to="/apply">Apply for membership</Link>
+          Prospective member? <Link to="/apply">Apply for Membership</Link>
         </p>
       </div>
     </div>

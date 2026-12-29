@@ -69,8 +69,14 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   assert.match(landing, /An intelligent partner for your entire business/);
   assert.match(landing, /PRIVATE MEMBERSHIP · \$1,000 \/ MONTH|Private membership · \$1,000 \/ month/);
   assert.match(landing, /DealFlow reads your real numbers across accounting, CRM, and ads/);
-  assert.match(landing, /Run free diagnostic/);
-  assert.match(landing, /Apply for membership/);
+  assert.match(landing, /Apply for Membership/);
+  assert.match(landing, /90-Day Plan/);
+  assert.match(landing, /Build your 90-day scaling plan/);
+  assert.match(landing, /funnel-hero-vsl/);
+  assert.match(landing, /layout="hero"/);
+  assert.doesNotMatch(landing, /\bfree\b/i);
+  assert.doesNotMatch(landing, />Diagnostic</);
+  assert.doesNotMatch(landing, /Run free diagnostic|Public diagnostic/);
   assert.match(landing, /concierge-tabs|Industry preview/);
   assert.match(landing, /Roofing/);
   assert.match(landing, /Agency/);
@@ -126,14 +132,19 @@ test("diagnostic, briefing, apply, and login follow the private-membership flow"
   assert.match(diagnostic, /Where to look first|Prioritized Opportunities/);
   assert.match(diagnostic, /diagnostic-split/);
   assert.match(diagnostic, /\/briefing/);
-  assert.match(diagnostic, /Apply for private membership/);
+  assert.match(diagnostic, /90-Day Scaling Plan/);
+  assert.match(diagnostic, /Apply for Membership/);
   assert.match(diagnostic, /Watch 4-industry briefing/);
+  assert.doesNotMatch(diagnostic, /\bfree\b/i);
+  assert.doesNotMatch(diagnostic, /Public diagnostic|Run diagnostic|Run another diagnostic|Diagnostic complete/);
 
   assert.match(briefing, /How to put a real operating partner into your business|How to install an AI executive team into your business/i);
   assert.match(briefing, /simulation|Sample preview/i);
   assert.match(briefing, /Roofing/);
-  assert.match(briefing, /Apply/);
+  assert.match(briefing, /Apply for Membership/);
   assert.match(briefing, /\/diagnostic/);
+  assert.doesNotMatch(briefing, /\bfree\b/i);
+  assert.doesNotMatch(briefing, /Run free diagnostic/);
 
   assert.match(apply, /localStorage/);
   assert.match(apply, /30-Day Implementation Brief/);

@@ -63,8 +63,8 @@ export default function Webinar() {
               <h2>Registration received</h2>
               <p>{result.message}</p>
               <div className="public-cta">
-                <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
-                <Link to="/apply" className="public-btn">Apply for membership</Link>
+                <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+                <Link to="/diagnostic" className="public-btn">Build your 90-day scaling plan</Link>
               </div>
             </div>
           ) : (
@@ -99,8 +99,8 @@ export default function Webinar() {
         </div>
 
         <div className="next-step-bar briefing-handoff">
-          <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
-          <Link to="/apply" className="public-btn">Apply for membership</Link>
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+          <Link to="/diagnostic" className="public-btn">Build your 90-day scaling plan</Link>
         </div>
       </section>
     </PublicChrome>

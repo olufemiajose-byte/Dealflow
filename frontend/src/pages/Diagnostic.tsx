@@ -6,7 +6,7 @@ import PublicChrome from "../components/PublicChrome";
 const STEPS = ["Company", "Scale", "Constraint"];
 
 const EMPTY_BRIEF = {
-  observations: ["Public observations appear here after the diagnostic runs."],
+  observations: ["Public observations appear here after the 90-day scaling plan is built."],
   hypotheses: ["Possible reasons stay labeled until your private systems are connected."],
   missing: ["Private CRM records", "Accounting and collections", "Advertising accounts"],
   opportunities: [
@@ -64,8 +64,8 @@ export default function Diagnostic() {
     <PublicChrome current="diagnostic">
       <section className="funnel-page diagnostic-page">
         <header className="funnel-page-head">
-          <p className="public-kicker">Public diagnostic</p>
-          <h1>See what public information can already support.</h1>
+          <p className="public-kicker">90-Day Scaling Plan</p>
+          <h1>90-Day Scaling Plan</h1>
           <p className="funnel-subhead">
             Share what is already public. DealFlow will not claim access to private systems.
           </p>
@@ -75,7 +75,7 @@ export default function Diagnostic() {
           <div className="diagnostic-intake">
             {!result ? (
               <>
-                <div className="funnel-steps" aria-label="Diagnostic progress">
+                <div className="funnel-steps" aria-label="90-day scaling plan progress">
                   {STEPS.map((s, i) => (
                     <span key={s} className={i === step ? "on" : ""}>{String(i + 1).padStart(2, "0")} {s}</span>
                   ))}
@@ -123,18 +123,18 @@ export default function Diagnostic() {
                   <div className="public-cta">
                     {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>Back</button>}
                     <button className="primary" disabled={busy} type="submit">
-                      {step < STEPS.length - 1 ? "Continue" : busy ? "Reviewing public information…" : "Run diagnostic"}
+                      {step < STEPS.length - 1 ? "Continue" : busy ? "Reviewing public information…" : "Build the 90-day scaling plan"}
                     </button>
                   </div>
                 </form>
               </>
             ) : (
               <div className="diagnostic-complete">
-                <p className="public-kicker">Diagnostic complete</p>
+                <p className="public-kicker">90-Day Scaling Plan ready</p>
                 <h2>The executive brief is ready.</h2>
                 <p className="public-note">{result.disclaimer}</p>
                 <button type="button" className="public-btn" onClick={() => { setResult(null); setStep(0); }}>
-                  Run another diagnostic
+                  Build another 90-day scaling plan
                 </button>
               </div>
             )}
@@ -171,7 +171,7 @@ export default function Diagnostic() {
               ))}
             </section>
             <div className="next-step-bar">
-              <Link to="/apply" className="primary public-btn">Apply for private membership</Link>
+              <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
               <Link to="/briefing" className="public-btn">Watch 4-industry briefing</Link>
             </div>
           </aside>

@@ -25,9 +25,9 @@ export default function PublicChrome({
           {navOpen ? "Close" : "Menu"}
         </button>
         <nav className={`public-nav${navOpen ? " open" : ""}`}>
-          <Link to="/diagnostic" className={current === "diagnostic" ? "on" : ""} onClick={() => setNavOpen(false)}>Diagnostic</Link>
+          <Link to="/diagnostic" className={current === "diagnostic" ? "on" : ""} onClick={() => setNavOpen(false)}>90-Day Plan</Link>
           <Link to="/briefing" className={current === "briefing" ? "on" : ""} onClick={() => setNavOpen(false)}>Briefing</Link>
-          <Link to="/apply" className={current === "apply" ? "on" : ""} onClick={() => setNavOpen(false)}>Apply</Link>
+          <Link to="/apply" className={`public-nav-cta${current === "apply" ? " on" : ""}`} onClick={() => setNavOpen(false)}>Apply for Membership</Link>
           <Link to="/login" className={current === "login" ? "on" : ""} onClick={() => setNavOpen(false)}>Member access</Link>
         </nav>
       </header>

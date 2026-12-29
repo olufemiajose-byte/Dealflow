@@ -13,18 +13,74 @@ function embedSrc(src: string) {
   return src;
 }
 
+function VideoPreview({
+  slot,
+  onOpen,
+  cinematic,
+}: {
+  slot: FunnelVideoSlotConfig;
+  onOpen: () => void;
+  cinematic?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`video-preview${cinematic ? " video-preview-cinematic" : ""}`}
+      onClick={onOpen}
+      aria-label={`Preview ${slot.title}`}
+    >
+      {slot.poster ? <img src={slot.poster} alt="" /> : null}
+      <span className="video-preview-chrome" aria-hidden="true">
+        <span>DealFlow</span>
+        <span>{slot.duration}</span>
+      </span>
+      {cinematic && (
+        <span className="video-preview-stage" aria-hidden="true">
+          <span className="video-preview-brief">
+            <small>Sample preview</small>
+            <strong>Good morning.</strong>
+            <em>Unsold estimates sat past 14 days with no dated follow-up.</em>
+          </span>
+        </span>
+      )}
+      <span className="video-preview-wave" aria-hidden="true">
+        {Array.from({ length: cinematic ? 28 : 16 }, (_, i) => (
+          <i key={i} style={{ animationDelay: `${i * 0.07}s` }} />
+        ))}
+      </span>
+      <span className="video-play" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+          <path d="M8 5.5v13l11-6.5L8 5.5z" />
+        </svg>
+      </span>
+      <span className="video-preview-title">{slot.title}</span>
+      <span className="video-duration">{slot.duration}</span>
+      {cinematic && (
+        <span className="video-preview-chapters">
+          {slot.chapterBullets.map((item) => (
+            <em key={item}>{item}</em>
+          ))}
+        </span>
+      )}
+    </button>
+  );
+}
+
 export default function FunnelVideoSlot({
   slot,
   kicker,
+  layout = "split",
 }: {
   slot: FunnelVideoSlotConfig;
   kicker?: string;
+  layout?: "split" | "hero";
 }) {
   const [open, setOpen] = useState(false);
   const hasVideo = Boolean(slot.src);
+  const cinematic = layout === "hero";
 
   return (
-    <article className="video-theater">
+    <article className={`video-theater${cinematic ? " video-theater-hero" : ""}`}>
       <div className="video-theater-frame">
         {hasVideo && slot.src && !isEmbed(slot.src) ? (
           <video controls poster={slot.poster} preload="metadata">
@@ -38,25 +94,7 @@ export default function FunnelVideoSlot({
             allowFullScreen
           />
         ) : (
-          <button
-            type="button"
-            className="video-preview"
-            onClick={() => setOpen(true)}
-            aria-label={`Preview ${slot.title}`}
-          >
-            {slot.poster ? <img src={slot.poster} alt="" /> : null}
-            <span className="video-preview-wave" aria-hidden="true">
-              {Array.from({ length: 16 }, (_, i) => (
-                <i key={i} style={{ animationDelay: `${i * 0.08}s` }} />
-              ))}
-            </span>
-            <span className="video-play" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M8 5.5v13l11-6.5L8 5.5z" />
-              </svg>
-            </span>
-            <span className="video-duration">{slot.duration}</span>
-          </button>
+          <VideoPreview slot={slot} cinematic={cinematic} onOpen={() => setOpen(true)} />
         )}
       </div>
       <div className="video-theater-copy">
@@ -73,6 +111,9 @@ export default function FunnelVideoSlot({
             <p className="public-kicker">Faceless product walkthrough</p>
             <h3>{slot.title}</h3>
             <p>This is a preview. The chapters below show what the walkthrough covers.</p>
+            <ol>
+              {slot.chapterBullets.map((item) => <li key={item}>{item}</li>)}
+            </ol>
             <button type="button" className="primary public-btn" onClick={() => setOpen(false)}>Close</button>
           </div>
         </div>

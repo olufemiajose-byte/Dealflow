@@ -252,8 +252,27 @@ function WorkspacePreview({
         <p className="sample-tag">Sample preview</p>
         <Waveform />
         <h2 className="concierge-frame-greeting">Good morning.</h2>
+        <div className="concierge-metrics" aria-label="Sample workspace figures">
+          <article>
+            <span>Cash collected</span>
+            <strong>Watching today</strong>
+          </article>
+          <article>
+            <span>Open leak</span>
+            <strong>Labeled sample</strong>
+          </article>
+          <article>
+            <span>Next action</span>
+            <strong>Waits for your yes</strong>
+          </article>
+        </div>
         <article className="concierge-frame-finding">
           <p>{demo.finding}</p>
+          <div className="concierge-frame-strip">
+            <span>Prepared fix</span>
+            <span>Waits for your yes</span>
+            <span>Checked against cash</span>
+          </div>
           <button
             type="button"
             className="evidence-toggle"
@@ -356,26 +375,28 @@ export default function Landing() {
           <a href="#capabilities" onClick={() => setNavOpen(false)}>Capabilities</a>
           <a href="#use-cases" onClick={() => setNavOpen(false)}>Use Cases</a>
           <a href="#membership" onClick={() => setNavOpen(false)}>Membership</a>
-          <Link to="/diagnostic" onClick={() => setNavOpen(false)}>Diagnostic</Link>
-          <Link to="/apply" onClick={() => setNavOpen(false)}>Apply</Link>
+          <Link to="/diagnostic" onClick={() => setNavOpen(false)}>90-Day Plan</Link>
+          <Link to="/apply" className="public-nav-cta" onClick={() => setNavOpen(false)}>Apply for Membership</Link>
           <Link to="/login" onClick={() => setNavOpen(false)}>Member access</Link>
         </nav>
       </header>
 
-      <section className="funnel-hero">
+      <section className="funnel-hero funnel-hero-vsl">
         <div className="funnel-hero-copy">
-          <p className="public-kicker">Private membership · $1,000 / month</p>
+          <p className="public-kicker">PRIVATE MEMBERSHIP · $1,000 / MONTH</p>
           <h1>An intelligent partner for your entire business.</h1>
           <p className="funnel-subhead">
             DealFlow reads your real numbers across accounting, CRM, and ads, finds where cash is leaking,
             prepares the fix, and does the work only after you say yes—with a named CSM beside you.
           </p>
-          <div className="public-cta funnel-cta-row">
-            <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
-            <Link to="/apply" className="public-btn">Apply for membership</Link>
-          </div>
         </div>
-        <WorkspacePreview demoId={demoId} onDemoChange={setDemoId} />
+        <div className="funnel-hero-vsl-player">
+          <FunnelVideoSlot slot={funnelMedia.heroOverview} kicker="See it work" layout="hero" />
+        </div>
+        <div className="public-cta funnel-cta-row">
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+          <Link to="/diagnostic" className="funnel-secondary-link">Build your 90-day scaling plan</Link>
+        </div>
       </section>
 
       <section className="funnel-section logo-band">
@@ -395,8 +416,11 @@ export default function Landing() {
         </p>
       </section>
 
-      <section className="funnel-section video-band">
-        <FunnelVideoSlot slot={funnelMedia.heroOverview} kicker="See it work" />
+      <section className="funnel-section workspace-preview-band">
+        <p className="public-kicker">Inside the membership</p>
+        <h2>See the morning brief before you join.</h2>
+        <p className="funnel-caption">A labeled sample of the workspace. Industry tabs change the finding. Nothing here is a live member result.</p>
+        <WorkspacePreview demoId={demoId} onDemoChange={setDemoId} />
       </section>
 
       <section className="funnel-section disclaimer-band">
@@ -438,8 +462,8 @@ export default function Landing() {
           <li><span>03</span> Not the right fit yet? We tell you plainly, and we don’t pitch you.</li>
         </ol>
         <div className="public-cta funnel-cta-row">
-          <Link to="/apply" className="primary public-btn">Apply in 3 minutes</Link>
-          <Link to="/diagnostic" className="public-btn">Run free diagnostic</Link>
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+          <Link to="/diagnostic" className="public-btn">Build your 90-day scaling plan</Link>
         </div>
       </section>
 
@@ -786,7 +810,7 @@ export default function Landing() {
           <p className="public-kicker">Your membership</p>
           <p className="membership-price">$1,000 <span>/ month</span></p>
           <p className="funnel-caption">$12,000 / year. No long-term lock-in. Cancel anytime.</p>
-          <Link to="/apply" className="primary public-btn">Apply for membership</Link>
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
         </article>
 
         <div className="justify-block">
@@ -829,8 +853,8 @@ export default function Landing() {
       <section className="funnel-section funnel-close">
         <h2>Know what needs to happen next. Make it happen.</h2>
         <div className="public-cta funnel-cta-row">
-          <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
-          <Link to="/apply" className="public-btn">Apply for membership</Link>
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+          <Link to="/diagnostic" className="public-btn">Build your 90-day scaling plan</Link>
           <Link to="/login" className="public-btn">Member access</Link>
         </div>
       </section>
@@ -841,8 +865,8 @@ export default function Landing() {
       </footer>
 
       <div className="funnel-mobile-cta">
-        <Link to="/diagnostic" className="primary public-btn">Run free diagnostic</Link>
-        <Link to="/apply" className="public-btn">Apply</Link>
+        <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+        <Link to="/diagnostic" className="public-btn">90-Day Plan</Link>
       </div>
     </div>
   );

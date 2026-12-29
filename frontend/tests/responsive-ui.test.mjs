@@ -34,8 +34,9 @@ test("sales page keeps membership CTAs and adds a mobile sticky bar without new 
   const landing = fs.readFileSync(path.join(frontendRoot, "src/pages/Landing.tsx"), "utf8");
   const funnel = fs.readFileSync(path.join(frontendRoot, "src/funnel.css"), "utf8");
   assert.match(landing, /funnel-mobile-cta/);
-  assert.match(landing, /Run free diagnostic/);
-  assert.match(landing, /Apply for membership/);
+  assert.match(landing, /Apply for Membership/);
+  assert.match(landing, /90-Day Plan/);
+  assert.doesNotMatch(landing, /\bfree\b/i);
   assert.match(landing, /public-menu-btn/);
   assert.match(funnel, /\.funnel-mobile-cta/);
   assert.match(funnel, /@media \(min-width: 1920px\)/);
