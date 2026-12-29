@@ -112,11 +112,15 @@ services:
         sync: false
       - key: META_WHATSAPP_PHONE_ID
         sync: false
+      - key: META_WHATSAPP_VERIFY_TOKEN
+        sync: false
       - key: IMESSAGE_BRIDGE_URL
         sync: false
       - key: IMESSAGE_BRIDGE_TOKEN
         sync: false
       - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
         sync: false
       - key: DATATREE_API_KEY
         sync: false
@@ -140,25 +144,56 @@ services:
         value: 3.11.9
       - key: APP_ENV
         value: production
+      - key: AUTH_MODE
+        value: supabase
       - key: DATABASE_URL
         sync: false
+      - key: APP_BASE_URL
+        sync: false
       - key: APP_SECRET
-        sync: false
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: APP_SECRET
       - key: CONNECTOR_SECRET
-        sync: false
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: CONNECTOR_SECRET
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: CRON_SECRET
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: OPENAI_API_KEY
         sync: false
       - key: XAI_API_KEY
         sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
       - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_ID_PRO
+        sync: false
+      - key: STRIPE_MEMBERSHIP_PRICE_ID
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
       - key: TWILIO_AUTH_TOKEN
         sync: false
       - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_SID
         sync: false
       - key: TELEPHONY_MOCK
         value: "true"
@@ -170,14 +205,70 @@ services:
         sync: false
       - key: QUICKBOOKS_CLIENT_SECRET
         sync: false
+      - key: XERO_CLIENT_ID
+        sync: false
+      - key: XERO_CLIENT_SECRET
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: SLACK_CLIENT_ID
+        sync: false
+      - key: SLACK_CLIENT_SECRET
+        sync: false
+      - key: SALESFORCE_CLIENT_ID
+        sync: false
+      - key: SALESFORCE_CLIENT_SECRET
+        sync: false
+      - key: NOTION_CLIENT_ID
+        sync: false
+      - key: NOTION_CLIENT_SECRET
+        sync: false
+      - key: CALENDLY_CLIENT_ID
+        sync: false
+      - key: CALENDLY_CLIENT_SECRET
+        sync: false
+      - key: PIPEDREAM_CLIENT_ID
+        sync: false
+      - key: PIPEDREAM_CLIENT_SECRET
+        sync: false
+      - key: PIPEDREAM_PROJECT_ID
+        sync: false
+      - key: COMPOSIO_API_KEY
+        sync: false
+      - key: META_WHATSAPP_TOKEN
+        sync: false
+      - key: META_WHATSAPP_PHONE_ID
+        sync: false
+      - key: META_WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: IMESSAGE_BRIDGE_URL
+        sync: false
+      - key: IMESSAGE_BRIDGE_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: DATATREE_API_KEY
+        sync: false
+      - key: DATATREE_MOCK
+        value: "true"
+      - key: MAPBOX_TOKEN
+        sync: false
+      - key: SENTRY_DSN_BACKEND
+        sync: false
       - key: WORKER_POLL_SECONDS
         value: "60"
-      - key: APP_BASE_URL
-        sync: false
 
   - type: cron
     name: dealflow-nightly
@@ -188,13 +279,128 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
+      - key: APP_ENV
+        value: production
+      - key: AUTH_MODE
+        value: supabase
       - key: DATABASE_URL
         sync: false
+      - key: APP_BASE_URL
+        sync: false
       - key: APP_SECRET
-        sync: false
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: APP_SECRET
       - key: CONNECTOR_SECRET
-        sync: false
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: CONNECTOR_SECRET
+      - key: CRON_SECRET
+        fromService:
+          type: web
+          name: dealflow
+          envVarKey: CRON_SECRET
       - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: XAI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: STRIPE_PRICE_ID_PRO
+        sync: false
+      - key: STRIPE_MEMBERSHIP_PRICE_ID
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_FROM_NUMBER
+        sync: false
+      - key: TWILIO_MESSAGING_SERVICE_SID
+        sync: false
+      - key: TELEPHONY_MOCK
+        value: "true"
+      - key: HUBSPOT_CLIENT_ID
+        sync: false
+      - key: HUBSPOT_CLIENT_SECRET
+        sync: false
+      - key: QUICKBOOKS_CLIENT_ID
+        sync: false
+      - key: QUICKBOOKS_CLIENT_SECRET
+        sync: false
+      - key: XERO_CLIENT_ID
+        sync: false
+      - key: XERO_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: SLACK_CLIENT_ID
+        sync: false
+      - key: SLACK_CLIENT_SECRET
+        sync: false
+      - key: SALESFORCE_CLIENT_ID
+        sync: false
+      - key: SALESFORCE_CLIENT_SECRET
+        sync: false
+      - key: NOTION_CLIENT_ID
+        sync: false
+      - key: NOTION_CLIENT_SECRET
+        sync: false
+      - key: CALENDLY_CLIENT_ID
+        sync: false
+      - key: CALENDLY_CLIENT_SECRET
+        sync: false
+      - key: PIPEDREAM_CLIENT_ID
+        sync: false
+      - key: PIPEDREAM_CLIENT_SECRET
+        sync: false
+      - key: PIPEDREAM_PROJECT_ID
+        sync: false
+      - key: COMPOSIO_API_KEY
+        sync: false
+      - key: META_WHATSAPP_TOKEN
+        sync: false
+      - key: META_WHATSAPP_PHONE_ID
+        sync: false
+      - key: META_WHATSAPP_VERIFY_TOKEN
+        sync: false
+      - key: IMESSAGE_BRIDGE_URL
+        sync: false
+      - key: IMESSAGE_BRIDGE_TOKEN
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false
+      - key: DATATREE_API_KEY
         sync: false
       - key: DATATREE_MOCK
         value: "true"
+      - key: MAPBOX_TOKEN
+        sync: false
+      - key: SENTRY_DSN_BACKEND
+        sync: false

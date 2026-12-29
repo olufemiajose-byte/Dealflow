@@ -273,14 +273,24 @@ async def voice_executive(request: Request, org_id: str, escalation_id: str | No
     return _twiml(gather + _say(spoken) + "</Gather>" + _say("No decision was recorded. Goodbye.") + "<Hangup/>")
 
 
+def _meta_whatsapp_verify_token() -> str:
+    """Return the dedicated Meta verify token. Never fall back to APP_SECRET."""
+    import os
+    return (
+        os.environ.get("META_WHATSAPP_VERIFY_TOKEN")
+        or get_settings().meta_whatsapp_verify_token
+        or ""
+    ).strip()
+
+
 @router.get("/meta/whatsapp")
 async def meta_whatsapp_verify(request: Request):
     mode = request.query_params.get("hub.mode")
     token = request.query_params.get("hub.verify_token")
     challenge = request.query_params.get("hub.challenge")
-    expected = get_settings().app_secret
-    import os
-    expected = os.environ.get("META_WHATSAPP_VERIFY_TOKEN") or expected
+    expected = _meta_whatsapp_verify_token()
+    if not expected:
+        raise HTTPException(503, "META_WHATSAPP_VERIFY_TOKEN is not configured")
     if mode == "subscribe" and token == expected and challenge:
         return Response(content=challenge, media_type="text/plain")
     raise HTTPException(403, "WhatsApp webhook verification failed")

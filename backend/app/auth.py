@@ -6,9 +6,10 @@ dev:      the backend issues and verifies its own HS256 JWTs, so the entire
           product runs with nothing but Postgres. Email/password endpoints
           live in routes/auth_routes.py.
 supabase: Supabase Auth owns credentials (email/password and Google OAuth).
-          The frontend sends the Supabase access token; we verify it with the
-          project JWT secret and just-in-time provision the org and user row
-          on first sight.
+          The frontend sends the Supabase access token. We verify modern
+          asymmetric JWTs (ES256/RS256) against the project JWKS and legacy
+          HS256 JWTs with the project JWT secret, then just-in-time provision
+          the org and user row on first sight.
 """
 import hashlib
 import hmac
@@ -18,9 +19,10 @@ from dataclasses import dataclass
 
 import jwt
 from fastapi import Depends, HTTPException, Request
+from jwt import PyJWKClient
 
 from .config import get_settings
-from .db import q1, execute, jsonb
+from .db import q1, execute
 
 
 @dataclass
@@ -30,6 +32,9 @@ class CurrentUser:
     email: str
     full_name: str
     role_key: str
+
+
+_jwks_clients: dict[str, PyJWKClient] = {}
 
 
 # Password hashing for dev mode: PBKDF2, no extra dependencies.
@@ -61,15 +66,54 @@ def issue_token(user_id: str, email: str) -> str:
     return jwt.encode(payload, s.app_secret, algorithm="HS256")
 
 
-def _decode(token: str) -> dict:
+def _jwks_url(supabase_url: str) -> str:
+    return supabase_url.rstrip("/") + "/auth/v1/.well-known/jwks.json"
+
+
+def _jwks_client(supabase_url: str) -> PyJWKClient:
+    url = _jwks_url(supabase_url)
+    client = _jwks_clients.get(url)
+    if client is None:
+        client = PyJWKClient(url, cache_keys=True, lifespan=3600)
+        _jwks_clients[url] = client
+    return client
+
+
+def reset_jwks_clients() -> None:
+    """Drop cached JWKS clients. Used by tests that point at a local JWKS."""
+    _jwks_clients.clear()
+
+
+def _decode_supabase(token: str) -> dict:
     s = get_settings()
-    if s.auth_mode == "supabase":
+    header = jwt.get_unverified_header(token)
+    alg = str(header.get("alg") or "")
+    if alg in {"ES256", "RS256"}:
+        if not s.supabase_url:
+            raise jwt.InvalidTokenError("Supabase URL is not configured")
+        signing_key = _jwks_client(s.supabase_url).get_signing_key_from_jwt(token)
+        return jwt.decode(
+            token,
+            signing_key.key,
+            algorithms=["ES256", "RS256"],
+            audience="authenticated",
+        )
+    if alg == "HS256":
+        if not s.supabase_jwt_secret:
+            raise jwt.InvalidTokenError("Supabase JWT secret is not configured")
         return jwt.decode(
             token,
             s.supabase_jwt_secret,
             algorithms=["HS256"],
             audience="authenticated",
         )
+    raise jwt.InvalidTokenError("Unsupported token algorithm")
+
+
+def _decode(token: str) -> dict:
+    s = get_settings()
+    if s.auth_mode == "supabase":
+        return _decode_supabase(token)
     return jwt.decode(token, s.app_secret, algorithms=["HS256"])
 
 
@@ -97,7 +141,7 @@ def get_current_user(request: Request) -> CurrentUser:
     token = authz.split(" ", 1)[1].strip()
     try:
         claims = _decode(token)
-    except jwt.PyJWTError:
+    except (jwt.PyJWTError, jwt.PyJWKClientError):
         raise HTTPException(401, "Invalid or expired token")
     sub = claims.get("sub")
     if not sub:
