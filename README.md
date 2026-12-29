@@ -76,14 +76,13 @@ Nightly loop on demand:
 cd backend && python -m app.jobs.nightly
 ```
 
-## Deploy to Render + Supabase, from scratch
+## Deploy to Render, from scratch
 
-1. **Supabase**: create a project. In the SQL editor or via `psql`, note the connection string (Settings, Database). Enable the `vector` extension (Database, Extensions) for knowledge retrieval; the migration degrades gracefully without it.
-2. **Migrate**: locally, set `DATABASE_URL` to the Supabase connection string and run `python scripts/migrate.py`.
-3. **Auth**: in Supabase Auth settings, enable Email and Google providers. Copy the project URL, anon key, service role key, and JWT secret (Settings, API).
-4. **Render**: create a Blueprint from this repo; `render.yaml` defines the web service and the nightly cron. Fill the `sync: false` env vars: `DATABASE_URL`, `ANTHROPIC_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, `MAPBOX_TOKEN`, `SENTRY_DSN_BACKEND`, `SENTRY_DSN_FRONTEND`, and `DATATREE_API_KEY` when you have it (flip `DATATREE_MOCK` to `false` then).
-5. **Verify**: `curl https://<your-app>.onrender.com/api/health` returns `{"ok": true, "db": "ok"}`. Sign up, complete the interview, land in your configured workspace with the first briefing waiting.
-6. **Worker**: Render runs `python -m app.worker` as a dedicated background service for heartbeat, overnight sync, token refresh, and trigger evaluation.
+1. **Database**: `render.yaml` injects `DATABASE_URL` from the existing paid Render Postgres instance `olufemi-db`. On boot, `scripts/render_db_bootstrap.py` creates the logical database `dealflow` on that instance, applies `migrations/*.sql`, and then starts the web, worker, or nightly process. No manual password entry is required.
+2. **Auth**: production `AUTH_MODE` is `dev`, so email/password signup and login work on the Render URL immediately.
+3. **Render**: create a Blueprint from this repo; `render.yaml` defines the web service, worker, and nightly cron. Fill the remaining `sync: false` env vars: `ANTHROPIC_API_KEY`, `WHOP_API_KEY`, `WHOP_WEBHOOK_SECRET`, `MAPBOX_TOKEN`, `SENTRY_DSN_BACKEND`, `SENTRY_DSN_FRONTEND`, and `DATATREE_API_KEY` when you have it (flip `DATATREE_MOCK` to `false` then). Point the Whop webhook at `/api/webhooks/whop`.
+4. **Verify**: `curl https://<your-app>.onrender.com/api/health` returns `{"ok": true, "db": "ok"}`. Sign up, complete the interview, land in your configured workspace with the first briefing waiting.
+5. **Worker**: Render runs the worker as a dedicated background service for heartbeat, overnight sync, token refresh, and trigger evaluation.
 
 ## Security posture
 
@@ -110,12 +109,12 @@ registrations that only the business owner can create. In order:
    **Register an A2P 10DLC campaign in the Twilio console before texting at
    volume; US carriers require it and approval takes days.** TCPA basics are
    enforced in code: DNC hard stops, STOP auto-opt-out, calling hours.
-4. **Billing (when charging)**: Stripe account, a Pro price, set
-   `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_PRO`, and point a webhook at
-   `/api/webhooks/stripe` (secret in `STRIPE_WEBHOOK_SECRET`). Checkout,
-   portal, and plan mirroring are built. Public membership enrollment uses
-   `POST /api/membership/checkout` and activates when `STRIPE_SECRET_KEY`
-   and `STRIPE_MEMBERSHIP_PRICE_ID` are set.
+4. **Billing (when charging)**: Public $1,000/month membership enrollment
+   uses Whop (`WHOP_CHECKOUT_URL` / `WHOP_PLAN_ID`). Point a Whop webhook at
+   `/api/webhooks/whop` and set `WHOP_WEBHOOK_SECRET`. Paid members are
+   provisioned automatically. Stripe remains a fallback when
+   `STRIPE_SECRET_KEY` and `STRIPE_MEMBERSHIP_PRICE_ID` are set and Whop is
+   not. Org Pro billing still uses `/api/webhooks/stripe`.
 5. **Property data (when contracted)**: `DATATREE_API_KEY` and
    `DATATREE_MOCK=false`. The connector normalizes live payloads into the
    same shape the whole app already runs on.

@@ -1,5 +1,7 @@
 # DealFlow on Render: web service, always-on worker, and nightly cron.
-# Database is Supabase Postgres.
+# DATABASE_URL is injected from the existing paid Postgres instance olufemi-db.
+# scripts/render_db_bootstrap.py creates the logical database `dealflow` and
+# applies migrations before each process starts.
 services:
   - type: web
     name: dealflow
@@ -9,7 +11,7 @@ services:
       pip install -r backend/requirements.txt
       curl -fsSL https://deb.nodesource.com/setup_20.x 2>/dev/null | bash - 2>/dev/null || true
       cd frontend && npm ci && npm run build
-    startCommand: cd backend && python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    startCommand: cd backend && python ../scripts/render_db_bootstrap.py python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
@@ -17,7 +19,7 @@ services:
       - key: APP_ENV
         value: production
       - key: AUTH_MODE
-        value: supabase
+        value: "dev"
       - key: APP_SECRET
         generateValue: true
       - key: CONNECTOR_SECRET
@@ -25,7 +27,9 @@ services:
       - key: CRON_SECRET
         generateValue: true
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: olufemi-db
+          property: connectionString
       - key: APP_BASE_URL
         sync: false
       - key: ANTHROPIC_API_KEY
@@ -49,6 +53,16 @@ services:
       - key: STRIPE_PRICE_ID_PRO
         sync: false
       - key: STRIPE_MEMBERSHIP_PRICE_ID
+        sync: false
+      - key: WHOP_COMPANY_ID
+        value: "biz_jV4XLWpff4qb7I"
+      - key: WHOP_PLAN_ID
+        value: "plan_Lqw2ejcMvo7HG"
+      - key: WHOP_CHECKOUT_URL
+        value: "https://whop.com/checkout/plan_Lqw2ejcMvo7HG"
+      - key: WHOP_API_KEY
+        sync: false
+      - key: WHOP_WEBHOOK_SECRET
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
@@ -138,16 +152,18 @@ services:
     runtime: python
     plan: starter
     buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && python -m app.worker
+    startCommand: cd backend && python ../scripts/render_db_bootstrap.py python -m app.worker
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: APP_ENV
         value: production
       - key: AUTH_MODE
-        value: supabase
+        value: "dev"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: olufemi-db
+          property: connectionString
       - key: APP_BASE_URL
         sync: false
       - key: APP_SECRET
@@ -186,6 +202,16 @@ services:
       - key: STRIPE_PRICE_ID_PRO
         sync: false
       - key: STRIPE_MEMBERSHIP_PRICE_ID
+        sync: false
+      - key: WHOP_COMPANY_ID
+        value: "biz_jV4XLWpff4qb7I"
+      - key: WHOP_PLAN_ID
+        value: "plan_Lqw2ejcMvo7HG"
+      - key: WHOP_CHECKOUT_URL
+        value: "https://whop.com/checkout/plan_Lqw2ejcMvo7HG"
+      - key: WHOP_API_KEY
+        sync: false
+      - key: WHOP_WEBHOOK_SECRET
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false
@@ -275,16 +301,18 @@ services:
     runtime: python
     schedule: "0 9 * * *"   # 09:00 UTC, pre-dawn US
     buildCommand: pip install -r backend/requirements.txt
-    startCommand: cd backend && python -m app.jobs.nightly
+    startCommand: cd backend && python ../scripts/render_db_bootstrap.py python -m app.jobs.nightly
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.9
       - key: APP_ENV
         value: production
       - key: AUTH_MODE
-        value: supabase
+        value: "dev"
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: olufemi-db
+          property: connectionString
       - key: APP_BASE_URL
         sync: false
       - key: APP_SECRET
@@ -323,6 +351,16 @@ services:
       - key: STRIPE_PRICE_ID_PRO
         sync: false
       - key: STRIPE_MEMBERSHIP_PRICE_ID
+        sync: false
+      - key: WHOP_COMPANY_ID
+        value: "biz_jV4XLWpff4qb7I"
+      - key: WHOP_PLAN_ID
+        value: "plan_Lqw2ejcMvo7HG"
+      - key: WHOP_CHECKOUT_URL
+        value: "https://whop.com/checkout/plan_Lqw2ejcMvo7HG"
+      - key: WHOP_API_KEY
+        sync: false
+      - key: WHOP_WEBHOOK_SECRET
         sync: false
       - key: TWILIO_ACCOUNT_SID
         sync: false

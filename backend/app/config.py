@@ -48,11 +48,18 @@ class Settings(BaseSettings):
     # Public base URL of the deployed app (Twilio webhooks, Stripe redirects)
     app_base_url: str = ""
 
-    # Billing (Stripe). Code-complete; activates when keys are set.
+    # Billing (Stripe). Secondary fallback for membership checkout.
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
     stripe_price_id_pro: str = ""
     stripe_membership_price_id: str = ""
+
+    # Membership checkout (Whop). Primary $1,000/month enrollment path.
+    whop_company_id: str = ""
+    whop_plan_id: str = ""
+    whop_checkout_url: str = ""
+    whop_api_key: str = ""
+    whop_webhook_secret: str = ""
 
     # Jobs
     cron_secret: str = ""

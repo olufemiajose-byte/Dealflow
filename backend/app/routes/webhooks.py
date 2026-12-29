@@ -1,8 +1,9 @@
-"""Inbound webhooks: Twilio (SMS, call status, AI voice loop) and Stripe.
+"""Inbound webhooks: Twilio (SMS, call status, AI voice loop), Stripe, and Whop.
 
 These endpoints are unauthenticated by design and verified by provider
 signatures instead. Twilio requests carry X-Twilio-Signature; Stripe events
-carry Stripe-Signature. Invalid signatures are rejected.
+carry Stripe-Signature; Whop events carry Standard Webhooks headers or
+x-whop-signature. Invalid signatures are rejected.
 """
 import json
 import logging
@@ -382,4 +383,43 @@ async def stripe_webhook(request: Request):
         if org:
             execute("update organizations set plan = 'founder' where id = %s", (org["id"],))
             log_activity(str(org["id"]), "automation", "Subscription ended, plan reverted to founder")
+    return {"received": True}
+
+
+# Whop --------------------------------------------------------------------------
+
+@router.post("/whop")
+async def whop_webhook(request: Request):
+    s = get_settings()
+    payload = await request.body()
+    if not s.whop_webhook_secret:
+        raise HTTPException(503, "Whop webhook secret not configured")
+    from ..services.whop_webhooks import (
+        PROVISION_EVENTS,
+        event_type,
+        extract_membership_event,
+        verify_whop_signature,
+    )
+    headers = {k: v for k, v in request.headers.items()}
+    if not verify_whop_signature(s.whop_webhook_secret, payload, headers):
+        raise HTTPException(401, "Invalid Whop signature")
+    try:
+        event = json.loads(payload.decode("utf-8") or "{}")
+    except json.JSONDecodeError:
+        raise HTTPException(400, "Invalid Whop payload")
+    kind = event_type(event)
+    if kind in PROVISION_EVENTS:
+        extracted = extract_membership_event(event)
+        from ..services.membership_provision import provision_membership_workspace
+        provision_membership_workspace(
+            email=extracted["email"],
+            full_name=extracted.get("name") or None,
+            application_id=extracted.get("application_id"),
+            session_id=extracted.get("session_id"),
+            customer_id=extracted.get("customer_id") or None,
+            subscription_id=extracted.get("membership_id") or None,
+            event_id=str(event.get("id") or request.headers.get("webhook-id") or "") or None,
+            event_type=kind,
+            company=(extracted.get("metadata") or {}).get("company"),
+        )
     return {"received": True}

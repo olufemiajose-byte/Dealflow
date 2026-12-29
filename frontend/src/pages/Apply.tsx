@@ -10,7 +10,7 @@ const STEPS = [
 ] as const;
 const DRAFT_KEY = "dealflow-apply-draft";
 const CHECKOUT_FALLBACK =
-  "Membership enrollment checkout activates once Stripe billing keys are configured on this host — your application & CSM brief are saved";
+  "Membership enrollment checkout activates once Whop (or Stripe fallback) billing is configured on this host — your application & CSM brief are saved";
 
 type ApplyForm = {
   full_name: string; email: string; company: string; website: string; industry: string;
@@ -101,8 +101,9 @@ export default function Apply() {
         application_id: result.id,
         email: form.email,
       });
-      if (res?.url) {
-        window.location.href = res.url;
+      const checkoutUrl = res?.checkout_url || res?.url;
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
         return;
       }
       setCheckoutNote(res?.message || CHECKOUT_FALLBACK);

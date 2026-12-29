@@ -18,7 +18,7 @@ def app_config():
         "mapbox_token": s.mapbox_token,
         "sentry_dsn_frontend": s.sentry_dsn_frontend,
         "datatree_mock": s.datatree_mock,
-        "ai_mock": s.ai_mock or not s.anthropic_api_key,
+        "ai_mock": s.ai_mock or not (s.anthropic_api_key or s.openai_api_key or s.xai_api_key),
     }
 
 
