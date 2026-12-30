@@ -33,7 +33,7 @@ export default function PublicChrome({
       </header>
       {children}
       <footer className="public-foot">
-        <span>DealFlow. Understand the business. Identify what needs improvement. Implement the work.</span>
+        <span>DealFlow. Understand the company. Name what needs attention. Carry out the work.</span>
         <span>Membership admission is selective. Outcomes are published only when verified and consented.</span>
       </footer>
     </div>

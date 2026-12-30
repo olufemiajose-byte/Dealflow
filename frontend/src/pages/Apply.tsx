@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import PublicChrome from "../components/PublicChrome";
 
@@ -9,34 +9,48 @@ const STEPS = [
   ["03", "Operating Fit"],
 ] as const;
 const DRAFT_KEY = "dealflow-apply-draft";
+const WHOP_CHECKOUT = "https://whop.com/checkout/plan_Lqw2ejcMvo7HG";
 const CHECKOUT_FALLBACK =
-  "Membership enrollment checkout activates once Whop (or Stripe fallback) billing is configured on this host — your application & CSM brief are saved";
+  "Your application is saved. Enrollment checkout opens once billing is configured on this host. You may also continue to the live membership checkout.";
+
+type MembershipTier = "private" | "portfolio";
 
 type ApplyForm = {
   full_name: string; email: string; company: string; website: string; industry: string;
   ownership_role: string; revenue_range: string; employees: string;
   objectives: string; constraints: string; systems: string; attribution: string;
+  tier: MembershipTier;
 };
 
 const EMPTY: ApplyForm = {
   full_name: "", email: "", company: "", website: "", industry: "advisory",
   ownership_role: "Owner", revenue_range: "1m_5m", employees: "",
   objectives: "", constraints: "", systems: "", attribution: "",
+  tier: "private",
 };
 
-function loadDraft() {
+function readTier(raw: string | null): MembershipTier {
+  return raw === "portfolio" ? "portfolio" : "private";
+}
+
+function loadDraft(tier: MembershipTier) {
   try {
     const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return { step: 0, form: EMPTY };
+    if (!raw) return { step: 0, form: { ...EMPTY, tier, revenue_range: tier === "portfolio" ? "20m_50m" : EMPTY.revenue_range } };
     const parsed = JSON.parse(raw);
-    return { step: parsed.step || 0, form: { ...EMPTY, ...(parsed.form || {}) } };
+    return {
+      step: parsed.step || 0,
+      form: { ...EMPTY, ...(parsed.form || {}), tier },
+    };
   } catch {
-    return { step: 0, form: EMPTY };
+    return { step: 0, form: { ...EMPTY, tier } };
   }
 }
 
 export default function Apply() {
-  const draft = loadDraft();
+  const [params] = useSearchParams();
+  const tier = readTier(params.get("tier"));
+  const draft = useMemo(() => loadDraft(tier), [tier]);
   const [step, setStep] = useState(draft.step);
   const [form, setForm] = useState<ApplyForm>(draft.form);
   const [result, setResult] = useState<any>(null);
@@ -44,6 +58,11 @@ export default function Apply() {
   const [busy, setBusy] = useState(false);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutNote, setCheckoutNote] = useState("");
+  const [checkoutUrl, setCheckoutUrl] = useState("");
+
+  useEffect(() => {
+    setForm((current) => ({ ...current, tier }));
+  }, [tier]);
 
   useEffect(() => {
     if (result) return;
@@ -62,7 +81,7 @@ export default function Apply() {
       return "Company, industry, and employees are required.";
     }
     if (step === 2 && (!form.objectives.trim() || !form.constraints.trim())) {
-      return "Share the objective and the current constraint so qualification can be reviewed.";
+      return "Share the objective and the current constraint so admission can be reviewed.";
     }
     return "";
   }
@@ -82,11 +101,11 @@ export default function Apply() {
     setBusy(true);
     setErr("");
     try {
-      const res = await api.post("/api/funnel/apply", form);
+      const res = await api.post("/api/funnel/apply", { ...form, tier });
       setResult(res);
       localStorage.removeItem(DRAFT_KEY);
     } catch (e: any) {
-      setErr(e.message);
+      setErr(e.message || "The application could not be submitted. Please try again.");
     }
     setBusy(false);
   }
@@ -95,32 +114,39 @@ export default function Apply() {
     if (!result?.id) return;
     setCheckoutBusy(true);
     setCheckoutNote("");
+    setCheckoutUrl("");
     setErr("");
     try {
       const res = await api.post("/api/membership/checkout", {
         application_id: result.id,
         email: form.email,
       });
-      const checkoutUrl = res?.checkout_url || res?.url;
-      if (checkoutUrl) {
-        window.location.href = checkoutUrl;
+      const nextUrl = res?.checkout_url || res?.url;
+      if (nextUrl) {
+        window.location.href = nextUrl;
         return;
       }
+      setCheckoutUrl(WHOP_CHECKOUT);
       setCheckoutNote(res?.message || CHECKOUT_FALLBACK);
     } catch (e: any) {
+      setCheckoutUrl(WHOP_CHECKOUT);
       setCheckoutNote(e.message || CHECKOUT_FALLBACK);
     }
     setCheckoutBusy(false);
   }
 
+  const portfolio = tier === "portfolio";
+
   return (
     <PublicChrome current="apply">
       <section className="funnel-page apply-page">
         <header className="funnel-page-head">
-          <p className="public-kicker">Private membership</p>
-          <h1>Membership application</h1>
+          <p className="public-kicker">{portfolio ? "Portfolio & Institutional" : "Private membership"}</p>
+          <h1>{portfolio ? "Portfolio application" : "Membership application"}</h1>
           <p className="funnel-subhead">
-            Qualification is based on ownership, maturity, and fit. There is no invented scarcity.
+            {portfolio
+              ? "For multi-entity owners, holding companies, and $20M+ operators. Admission is reviewed privately. Pricing begins at $3,500 / month."
+              : "For principals of one operating company. Qualification is based on ownership, maturity, and fit."}
           </p>
           <p className="public-note">
             Data-use note: the application is used to review admission, prepare onboarding, and contact you about membership. It is not sold.
@@ -140,7 +166,7 @@ export default function Apply() {
             <div className="apply-confirm">
               <h2>Application received</h2>
               <p>{result.message}</p>
-              <p>Qualification: {result.qualification}. Next route: {result.route}.</p>
+              <p>Qualification: {result.qualification}. Next step: {result.next_step || result.route}</p>
               {result.brief && (
                 <article className="apply-brief">
                   <p className="public-kicker">30-Day Implementation Brief</p>
@@ -152,12 +178,23 @@ export default function Apply() {
                 </article>
               )}
               <div className="public-cta">
-                <button className="primary" type="button" disabled={checkoutBusy} onClick={enroll}>
-                  {checkoutBusy ? "Opening enrollment…" : "Proceed to $1,000/mo Enrollment"}
-                </button>
+                {portfolio || result.tier === "portfolio" ? (
+                  <p className="checkout-note" role="status">
+                    A principal from the house will contact you to arrange Portfolio &amp; Institutional admission. There is no public checkout for this membership.
+                  </p>
+                ) : (
+                  <button className="primary" type="button" disabled={checkoutBusy} onClick={enroll}>
+                    {checkoutBusy ? "Opening enrollment…" : "Proceed to $1,000/mo Enrollment"}
+                  </button>
+                )}
                 <Link to="/login" className="public-btn">Member access</Link>
               </div>
               {checkoutNote && <p className="checkout-note" role="status">{checkoutNote}</p>}
+              {checkoutUrl && (
+                <p className="checkout-note">
+                  <a href={checkoutUrl}>Continue to membership enrollment</a>
+                </p>
+              )}
             </div>
           ) : (
             <form className="funnel-form" onSubmit={submit}>
@@ -179,9 +216,13 @@ export default function Apply() {
                       <option value="agency">Agency</option>
                       <option value="advisory">Advisory</option>
                       <option value="professional-services">Professional services</option>
+                      <option value="plumbing-hvac">Plumbing / HVAC</option>
+                      <option value="ecommerce">E-commerce</option>
+                      <option value="construction">Construction</option>
+                      <option value="consulting">Consulting</option>
                     </select>
                   </label>
-                  <label>Employees<input value={form.employees} onChange={(e) => set("employees", e.target.value)} required /></label>
+                  <label>{portfolio ? "Companies in the portfolio" : "Employees"}<input value={form.employees} onChange={(e) => set("employees", e.target.value)} required /></label>
                 </>
               )}
               {step === 2 && (

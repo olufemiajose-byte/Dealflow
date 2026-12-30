@@ -29,6 +29,7 @@ class ApplicationIn(BaseModel):
     constraints: str | None = Field(default=None, max_length=2000)
     systems: str | None = Field(default=None, max_length=500)
     attribution: str | None = Field(default=None, max_length=200)
+    tier: str | None = Field(default="private", max_length=40)
 
 
 class WebinarIn(BaseModel):

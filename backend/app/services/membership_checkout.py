@@ -166,11 +166,21 @@ def create_membership_checkout(application_id: str, email: str) -> dict:
     except ValueError:
         raise HTTPException(404, "Application not found")
     row = q1(
-        "select id, email, company, full_name from membership_applications where id = %s",
+        "select id, email, company, full_name, tier from membership_applications where id = %s",
         (application_id,),
     )
     if not row or (row.get("email") or "").strip().lower() != email.strip().lower():
         raise HTTPException(404, "Application not found")
+    if (row.get("tier") or "private") == "portfolio":
+        return {
+            "configured": False,
+            "live": False,
+            "provider": None,
+            "checkout_url": None,
+            "url": None,
+            "application_id": str(row["id"]),
+            "message": "Portfolio & Institutional admission is arranged privately. There is no public checkout for this membership.",
+        }
 
     if whop_checkout_configured():
         return _whop_checkout_response(row)

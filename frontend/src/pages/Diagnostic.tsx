@@ -67,7 +67,7 @@ export default function Diagnostic() {
           <p className="public-kicker">90-Day Scaling Plan</p>
           <h1>90-Day Scaling Plan</h1>
           <p className="funnel-subhead">
-            Share what is already public. DealFlow will not claim access to private systems.
+            For principals who want the next ninety days named in order. Share what is already public. DealFlow will not claim access to private systems.
           </p>
         </header>
 

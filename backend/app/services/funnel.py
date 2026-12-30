@@ -122,6 +122,11 @@ def run_diagnostic(payload: dict) -> dict:
     }
 
 
+def normalize_tier(payload: dict) -> str:
+    raw = (payload.get("tier") or "private").strip().lower()
+    return "portfolio" if raw == "portfolio" else "private"
+
+
 def qualify_application(payload: dict) -> str:
     role = (payload.get("ownership_role") or "").lower()
     revenue = payload.get("revenue_range")
@@ -137,19 +142,20 @@ def qualify_application(payload: dict) -> str:
 
 def submit_application(payload: dict) -> dict:
     qualification = qualify_application(payload)
+    tier = normalize_tier(payload)
     row = q1(
         """
         insert into membership_applications (
           full_name, email, company, website, industry, ownership_role, revenue_range,
-          employees, objectives, constraints, systems, attribution, qualification, status
-        ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'received')
-        returning id, qualification, status, created_at
+          employees, objectives, constraints, systems, attribution, qualification, status, tier
+        ) values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'received', %s)
+        returning id, qualification, status, created_at, tier
         """,
         (
             payload["full_name"], payload["email"], payload["company"], payload.get("website"),
             payload["industry"], payload["ownership_role"], payload["revenue_range"],
             payload["employees"], payload.get("objectives"), payload.get("constraints"),
-            payload.get("systems"), payload.get("attribution"), qualification,
+            payload.get("systems"), payload.get("attribution"), qualification, tier,
         ),
     )
     route = {
@@ -158,11 +164,24 @@ def submit_application(payload: dict) -> dict:
         "nurture": "briefing",
         "review": "review",
     }[qualification]
+    if tier == "portfolio":
+        route = "private-review"
+    next_step = (
+        "A principal from the house will contact you to arrange Portfolio & Institutional admission."
+        if tier == "portfolio"
+        else "If fit is confirmed, continue to Private Membership enrollment."
+    )
     return {
         "id": str(row["id"]),
         "qualification": qualification,
+        "tier": tier,
         "route": route,
-        "message": "Application received. DealFlow will follow up using the contact you provided. No outcome is promised at this stage.",
+        "next_step": next_step,
+        "message": (
+            "Application received. Portfolio & Institutional admission is arranged privately. No outcome is promised at this stage."
+            if tier == "portfolio"
+            else "Application received. DealFlow will follow up using the contact you provided. No outcome is promised at this stage."
+        ),
         "brief": {
             "title": f"30-Day Implementation Brief for {payload['company']}",
             "qualification": qualification,

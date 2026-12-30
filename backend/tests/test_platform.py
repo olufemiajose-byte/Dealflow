@@ -149,10 +149,12 @@ def test_funnel_diagnostic_does_not_claim_private_access():
 
 
 def test_application_qualification():
-    from app.services.funnel import qualify_application
+    from app.services.funnel import qualify_application, normalize_tier
 
     assert qualify_application({"ownership_role": "Owner", "revenue_range": "5m_20m"}) == "qualified"
     assert qualify_application({"ownership_role": "Employee", "revenue_range": "5m_20m"}) == "nurture"
+    assert normalize_tier({"tier": "portfolio"}) == "portfolio"
+    assert normalize_tier({}) == "private"
 
 
 def test_membership_checkout_unconfigured_is_honest():

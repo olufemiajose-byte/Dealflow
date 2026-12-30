@@ -40,5 +40,8 @@ test("sales page keeps membership CTAs and adds a mobile sticky bar without new 
   assert.match(landing, /public-menu-btn/);
   assert.match(funnel, /\.funnel-mobile-cta/);
   assert.match(funnel, /@media \(min-width: 1920px\)/);
+  assert.match(funnel, /\.tier-grid/);
+  assert.match(funnel, /font-size:\s*16px/);
+  assert.match(funnel, /min-height:\s*44px/);
   assert.doesNotMatch(landing, /GPT wrapper|connect GPT|large language model/i);
 });
