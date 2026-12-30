@@ -66,9 +66,9 @@ test("public funnel routes exist without requiring a session", () => {
 
 test("landing is a luxury editorial conversion page with industry demo switcher", () => {
   const landing = fs.readFileSync(path.join(frontendRoot, "src/pages/Landing.tsx"), "utf8");
-  assert.match(landing, /An intelligent partner for your entire business/);
+  assert.match(landing, /The private operating partner for owners who already run at scale/);
   assert.match(landing, /PRIVATE MEMBERSHIP · \$1,000 \/ MONTH|Private membership · \$1,000 \/ month/);
-  assert.match(landing, /DealFlow reads your real numbers across accounting, CRM, and ads/);
+  assert.match(landing, /7- and 8-figure/);
   assert.match(landing, /Apply for Membership/);
   assert.match(landing, /90-Day Plan/);
   assert.match(landing, /Build your 90-day scaling plan/);
@@ -77,6 +77,7 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   assert.doesNotMatch(landing, /\bfree\b/i);
   assert.doesNotMatch(landing, />Diagnostic</);
   assert.doesNotMatch(landing, /Run free diagnostic|Public diagnostic/);
+  assert.doesNotMatch(landing, /ChatGPT|Claude|Not another AI tool|intelligent partner/i);
   assert.match(landing, /concierge-tabs|Industry preview/);
   assert.match(landing, /Roofing/);
   assert.match(landing, /Agency/);
@@ -84,23 +85,25 @@ test("landing is a luxury editorial conversion page with industry demo switcher"
   assert.match(landing, /Advisory/);
   assert.match(landing, /Sample preview/);
   assert.match(landing, /View evidence/);
-  assert.match(landing, /Ask DealFlow anything/);
-  assert.match(landing, /Capabilities/);
-  assert.match(landing, /Use Cases/);
+  assert.match(landing, /Ask about the company/);
   assert.match(landing, /Membership/);
   assert.match(landing, /Straight talk &(?:amp;)? disclaimer/);
-  assert.match(landing, /DealFlow Capabilities/);
-  assert.match(landing, /Ask DealFlow/);
+  assert.match(landing, /The work of the house/);
+  assert.match(landing, /Private counsel/);
   assert.match(landing, /Daily Heartbeat|Autonomous Heartbeat/);
-  assert.match(landing, /Apply in three minutes|Apply in 3 minutes/);
-  assert.match(landing, /Everything you get when you join/);
-  assert.match(landing, /A partner for the business, not a chat window|Executive Intelligence \(Not a Chatbot\)/);
-  assert.match(landing, /Not another AI tool\. Your next great hire\./);
-  assert.match(landing, /What you get, and what you pay/);
-  assert.match(landing, /How to justify \$12,000 a year/);
-  assert.match(landing, /Know what needs to happen next\. Make it happen\./);
+  assert.match(landing, /Admission by application/);
+  assert.match(landing, /What the principal receives on admission/);
+  assert.match(landing, /A partner for the company, not another window to query/);
+  assert.match(landing, /A partner that already knows the company/);
+  assert.match(landing, /Two memberships\. One standard of work/);
+  assert.match(landing, /Founding 100/);
+  assert.match(landing, /Private Membership/);
+  assert.match(landing, /Portfolio &amp; Institutional|Portfolio & Institutional/);
+  assert.match(landing, /\$3,500/);
+  assert.match(landing, /\/apply\?tier=portfolio/);
+  assert.match(landing, /If the company is already serious, the next step is admission/);
   assert.match(landing, /Understand/);
-  assert.match(landing, /Implement/);
+  assert.match(landing, /Carry out the work/);
   assert.match(landing, /ProviderLogo/);
   assert.match(landing, /1,000\+ tools your team already runs on|1,000\+/);
   assert.match(landing, /\$1,000/);
@@ -150,9 +153,14 @@ test("diagnostic, briefing, apply, and login follow the private-membership flow"
   assert.match(apply, /30-Day Implementation Brief/);
   assert.match(apply, /Proceed to \$1,000\/mo Enrollment/);
   assert.match(apply, /\/api\/membership\/checkout/);
+  assert.match(apply, /plan_Lqw2ejcMvo7HG/);
+  assert.match(apply, /useSearchParams/);
+  assert.match(apply, /tier=portfolio|portfolio/);
   assert.match(apply, /01/);
   assert.match(apply, /Operating Fit/);
   assert.match(apply, /data-use|Data is used/i);
+  assert.doesNotMatch(apply, /\bfree\b/i);
+  assert.doesNotMatch(apply, /diagnostic/i);
 
   assert.match(login, /Member access/);
   assert.match(login, /Enter sample workspace \(Meridian Advisory\)/);

@@ -119,7 +119,7 @@ html, body, #root { overflow-x: clip; }
 }
 
 .funnel-hero-vsl h1 {
-  max-width: 18ch;
+  max-width: 16em;
   margin: 6px auto 8px;
   font-size: clamp(32px, 3.6vw, 46px);
 }
@@ -539,6 +539,90 @@ html, body, #root { overflow-x: clip; }
   background: #0c0c0e;
 }
 
+.tier-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.tier-card {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 36px 32px 32px;
+}
+
+.tier-card-primary {
+  border-color: rgba(244, 241, 234, 0.28);
+}
+
+.tier-card h3 {
+  font-family: "Newsreader", "Iowan Old Style", Georgia, serif;
+  font-weight: 400;
+  font-size: 28px;
+  margin: 10px 0 0;
+}
+
+.tier-card .membership-price {
+  text-align: left;
+}
+
+.tier-card .funnel-caption {
+  text-align: left;
+  margin: 0 0 8px;
+}
+
+.tier-card ul {
+  flex: 1;
+}
+
+.tier-card .public-btn {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.membership-price-custom {
+  font-size: 42px;
+}
+
+.membership-price-custom span {
+  display: block;
+  margin-top: 8px;
+}
+
+.founding-band h2,
+.founding-band .funnel-caption {
+  max-width: 42rem;
+}
+
+.founding-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.founding-points article {
+  border: 1px solid rgba(244, 241, 234, 0.12);
+  border-radius: 18px;
+  padding: 22px 20px;
+  background: #0c0c0e;
+}
+
+.founding-points h3 {
+  font-family: "Newsreader", Georgia, serif;
+  font-weight: 400;
+  font-size: 24px;
+  margin: 8px 0 10px;
+}
+
+.founding-points p:last-child {
+  color: #b7b1a6;
+  line-height: 1.6;
+}
+
 .membership-price {
   font-size: 56px;
   margin: 8px 0 22px;
@@ -680,6 +764,19 @@ html, body, #root { overflow-x: clip; }
   color: #F4F1EA;
   border: 1px solid rgba(244, 241, 234, 0.16);
   border-radius: 12px;
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.funnel-shell textarea {
+  min-height: 96px;
+}
+
+.funnel-shell .funnel-form button,
+.funnel-shell .apply-confirm button,
+.funnel-shell .public-cta .public-btn,
+.funnel-shell .public-cta button {
+  min-height: 44px;
 }
 
 .next-step-bar {
@@ -793,6 +890,8 @@ html, body, #root { overflow-x: clip; }
   }
   .membership-card { padding: 28px 20px; }
   .apply-card { padding: 24px 18px; }
+  .tier-grid,
+  .founding-points,
   .capability-index,
   .walk-row,
   .walk-row.flip,
@@ -1075,7 +1174,8 @@ html, body, #root { overflow-x: clip; }
 }
 .justify-block > p:last-child { color: #b7b1a6; margin-top: 18px; line-height: 1.65; }
 
-.offer-stack .membership-card { margin: 0 auto; }
+.offer-stack .tier-grid { margin: 8px 0 12px; }
+.offer-stack .membership-card { margin: 0; }
 
 .logo-chip { flex-shrink: 0; }
 
@@ -1686,7 +1786,7 @@ html, body, #root { overflow-x: clip; }
     width: min(1080px, calc(100% - 12vw));
   }
   .funnel-hero h1 { max-width: 12ch; }
-  .funnel-hero-vsl h1 { max-width: 18ch; }
+  .funnel-hero-vsl h1 { max-width: 16em; }
   .funnel-caption,
   .justify-lead,
   .funnel-close h2 { max-width: 42rem; margin-left: auto; margin-right: auto; }
@@ -1751,6 +1851,10 @@ html, body, #root { overflow-x: clip; }
     flex: 1;
     justify-content: center;
     min-height: 44px;
+    white-space: nowrap;
+    padding-left: 12px;
+    padding-right: 12px;
+    font-size: 14px;
   }
   .public-foot { padding-bottom: 18px; }
 }
