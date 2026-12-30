@@ -93,7 +93,7 @@ export default function Messages() {
           </div>
         </div>
         <select
-          style={{ width: 260 }}
+          className="messages-picker"
           value=""
           onChange={(e) => e.target.value && openThread(e.target.value)}
         >
@@ -104,7 +104,7 @@ export default function Messages() {
         </select>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: "300px 1fr", alignItems: "start" }}>
+      <div className="grid messages-layout">
         <div className="card" style={{ padding: 10 }}>
           <div className="stat-label" style={{ padding: "4px 8px 8px" }}>Threads</div>
           {threads.map((t) => (

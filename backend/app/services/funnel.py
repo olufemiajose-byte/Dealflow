@@ -116,7 +116,7 @@ def run_diagnostic(payload: dict) -> dict:
         "hypotheses": hypotheses,
         "missing": missing,
         "opportunities": opportunities,
-        "disclaimer": "This diagnostic uses only the information you submitted and any public page that could be fetched. It does not access private systems.",
+        "disclaimer": "This 90-day scaling plan uses only the information you submitted and any public page that could be fetched. It does not access private systems.",
         "next_step": "Qualified owners can apply for membership or register for the briefing.",
         "analyzer": page,
     }
@@ -154,7 +154,7 @@ def submit_application(payload: dict) -> dict:
     )
     route = {
         "qualified": "consultation",
-        "early": "diagnostic",
+        "early": "90-day-plan",
         "nurture": "briefing",
         "review": "review",
     }[qualification]

@@ -232,7 +232,7 @@ export default function MapPage() {
   }
 
   return (
-    <div style={{ position: "relative", height: "calc(100vh - 56px)", margin: "-28px -34px", display: "flex", flexDirection: "column" }}>
+    <div className="map-page">
       {/* Filter toolbar, Crexi register */}
       <div style={{ display: "flex", gap: 10, alignItems: "center", padding: "10px 16px", background: "var(--card)", borderBottom: "1px solid var(--border)", flexWrap: "wrap", zIndex: 6 }}>
         <b style={{ fontSize: 14 }}>Map</b>
@@ -256,10 +256,10 @@ export default function MapPage() {
         <button className="primary small" onClick={() => setShowSearch(true)}>Property lookup</button>
       </div>
 
-      <div style={{ flex: 1, position: "relative", display: "flex" }}>
+      <div className="map-stage">
         {/* Results list, synced with the map */}
         {showList && (
-          <div style={{ width: 290, minWidth: 290, background: "var(--card)", borderRight: "1px solid var(--border)", overflowY: "auto", zIndex: 5 }}>
+          <div className="map-list">
             <div style={{ padding: "10px 14px", fontSize: 12, color: "var(--text-dim)", borderBottom: "1px solid var(--border)" }}>
               {filtered.length} propert{filtered.length === 1 ? "y" : "ies"}
             </div>
@@ -292,7 +292,7 @@ export default function MapPage() {
 
         {/* Parcel detail, PropStream register */}
         {selected && (
-          <div className="card" style={{ position: "absolute", top: 14, right: 14, width: 350, zIndex: 5, maxHeight: "88%", overflowY: "auto", padding: 0 }}>
+          <div className="card map-detail">
             <div style={{ padding: "14px 16px 10px", borderBottom: "1px solid var(--border)" }}>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <h3>{selected.address || `${selected.county} parcel`}</h3>

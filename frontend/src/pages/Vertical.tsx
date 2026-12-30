@@ -52,8 +52,8 @@ export default function Vertical() {
       <header className="public-top">
         <Link to="/" className="public-brand"><BrandMark size={18} /> DealFlow</Link>
         <nav className="public-nav">
-          <Link to="/diagnostic">Diagnostic</Link>
-          <Link to="/apply">Apply</Link>
+          <Link to="/diagnostic">90-Day Plan</Link>
+          <Link to="/apply">Apply for Membership</Link>
         </nav>
       </header>
       <section className="public-hero">
@@ -61,8 +61,8 @@ export default function Vertical() {
         <h1>{page.title}</h1>
         <p className="public-lead">{page.line}</p>
         <div className="public-cta">
-          <Link to="/diagnostic" className="primary public-btn">Run a public diagnostic</Link>
-          <Link to="/apply" className="public-btn">Apply</Link>
+          <Link to="/apply" className="primary public-btn">Apply for Membership</Link>
+          <Link to="/diagnostic" className="public-btn">Build your 90-day scaling plan</Link>
         </div>
       </section>
       <section className="public-section">
